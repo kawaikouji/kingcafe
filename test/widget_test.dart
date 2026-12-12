@@ -1,0 +1,192 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kingcafe/audio/sound_engine.dart';
+import 'package:kingcafe/game/cafe_game_controller.dart';
+import 'package:kingcafe/main.dart';
+import 'package:kingcafe/models/game_models.dart';
+
+class _SilentSoundEngine extends SoundEngine {
+  @override
+  bool enabled = false;
+
+  @override
+  void unlock() {}
+
+  @override
+  void play(SoundEffect effect) {}
+
+  @override
+  void dispose() {}
+}
+
+void main() {
+  testWidgets('タイトル画面が表示され TAP TO START でプレイ開始できる', (WidgetTester tester) async {
+    await tester.pumpWidget(const StrawberryKingCafeApp());
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.textContaining('いちごの王さまカフェ'), findsOneWidget);
+    expect(find.textContaining('TAP TO START'), findsOneWidget);
+
+    await tester.tap(find.textContaining('TAP TO START'));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.textContaining('TAP TO START'), findsNothing);
+  });
+
+  test('注文をレシピ順に完成させるとスコア・注文数・FEVERゲージが増加する', () {
+    final controller = CafeGameController(sound: _SilentSoundEngine());
+    controller.startNewGame();
+    final target = controller.activeTargetCustomer;
+    if (target == null) {
+      fail('target customer must not be null');
+    }
+
+    final steps = target.recipe.steps;
+    for (final step in steps) {
+      final btnIndex = IngredientType.values.indexOf(step);
+      final btnCenter = CafeLayout.ingredientButtonRect(btnIndex).center;
+      controller.handleTapDown(btnCenter);
+    }
+
+    // 自動提供カウントダウン（0.16秒）を60fps相当で進める
+    for (int i = 0; i < 6; i++) {
+      controller.update(0.04);
+    }
+
+    expect(controller.ordersCompleted, 1);
+    expect(controller.score, greaterThan(0));
+    expect(controller.feverGauge, greaterThan(0));
+    controller.dispose();
+  });
+
+  test('Smile Tea 発動で全お客さんの待ち時間ゲージが50%回復する', () {
+    final controller = CafeGameController(sound: _SilentSoundEngine());
+    controller.coins = 100;
+    controller.startNewGame();
+    for (final c in controller.customers) {
+      c.patience = 0.3;
+    }
+
+    controller.handleTapDown(CafeLayout.boosterCenters[0]);
+
+    for (final c in controller.customers) {
+      expect(c.patience, closeTo(0.8, 0.001));
+    }
+    expect(controller.coins, 75);
+    controller.dispose();
+  });
+
+  test('FEVER中は任意食材1タップで即座にスコア3倍提供され待ち時間も減らない', () {
+    final controller = CafeGameController(sound: _SilentSoundEngine());
+    controller.startNewGame();
+    controller.isFever = true;
+    controller.feverTimeLeft = 10.0;
+    controller.feverGauge = 1.0;
+    final patienceBefore = controller.customers[0].patience;
+
+    controller.update(0.05);
+    expect(controller.customers[0].patience, closeTo(patienceBefore, 0.001));
+
+    controller.handleTapDown(CafeLayout.ingredientButtonRect(0).center);
+    expect(controller.ordersCompleted, 1);
+    expect(controller.score, greaterThan(1000));
+    controller.dispose();
+  });
+
+  test('Auto Chef 発動中は誤タップしてもペナルティなしで保護される', () {
+    final controller = CafeGameController(sound: _SilentSoundEngine());
+    controller.coins = 100;
+    controller.startNewGame();
+
+    // Auto Chef ブースター（index 1）を発動
+    controller.handleTapDown(CafeLayout.boosterCenters[1]);
+    expect(controller.isAutoChefActive, isTrue);
+
+    final target = controller.activeTargetCustomer;
+    if (target == null) {
+      fail('target customer must not be null');
+    }
+    final expected = target.recipe.steps.first;
+    final wrong = IngredientType.values.firstWhere((e) => e != expected);
+    final patienceBefore = target.patience;
+
+    controller.handleTapDown(
+      CafeLayout.ingredientButtonRect(IngredientType.values.indexOf(wrong)).center,
+    );
+
+    expect(target.patience, closeTo(patienceBefore, 0.001));
+    expect(target.hasMistake, isFalse);
+    controller.dispose();
+  });
+
+  test('Berry Rush 発動で待機中の全お客さんの注文が一括提供される', () {
+    final controller = CafeGameController(sound: _SilentSoundEngine());
+    controller.coins = 100;
+    controller.startNewGame();
+
+    // Berry Rush ブースター（index 2）を発動
+    controller.handleTapDown(CafeLayout.boosterCenters[2]);
+
+    expect(controller.ordersCompleted, 3);
+    expect(controller.score, greaterThan(900));
+    controller.dispose();
+  });
+
+  test('ミスした直後でもトレイリセット後に即座に次の入力を受け付けて完成できる', () {
+    final controller = CafeGameController(sound: _SilentSoundEngine());
+    controller.startNewGame();
+    // テスト用に全客の1番目と被らない食材で確実にミスを発生させる
+    controller.customers[0].recipe = const OrderRecipe(
+      name: 'ショートケーキ',
+      style: SweetStyle.shortcake,
+      steps: <IngredientType>[
+        IngredientType.sponge,
+        IngredientType.cream,
+        IngredientType.strawberry,
+      ],
+    );
+    controller.customers[1].recipe = controller.customers[0].recipe;
+    controller.customers[2].recipe = controller.customers[0].recipe;
+    controller.targetSlotIndex = 0;
+
+    // 1個目を積んでから2個目でワザとミスする
+    controller.handleTapDown(
+      CafeLayout.ingredientButtonRect(IngredientType.sponge.index).center,
+    );
+    expect(controller.traySteps.length, 1);
+
+    controller.handleTapDown(
+      CafeLayout.ingredientButtonRect(IngredientType.chocomint.index).center,
+    );
+    expect(controller.traySteps, isEmpty);
+    expect(controller.trayReadyToServe, isFalse);
+
+    // ミス直後に正しい順番で連続タップ → 確実に完成＆提供される
+    for (final step in controller.customers[0].recipe.steps) {
+      controller.handleTapDown(
+        CafeLayout.ingredientButtonRect(step.index).center,
+      );
+    }
+    expect(controller.trayReadyToServe, isTrue);
+
+    for (int i = 0; i < 6; i++) {
+      controller.update(0.04);
+    }
+    expect(controller.ordersCompleted, 1);
+    controller.dispose();
+  });
+
+  test('Berry Rush で全員退席した直後に押しても即リスポーンして反応する', () {
+    final controller = CafeGameController(sound: _SilentSoundEngine());
+    controller.coins = 100;
+    controller.startNewGame();
+
+    controller.handleTapDown(CafeLayout.boosterCenters[2]);
+    expect(controller.ordersCompleted, 3);
+    expect(controller.customers.every((c) => c.isEmpty), isTrue);
+
+    // 直後に食材をタップしても即座に新客が来て反応する
+    controller.handleTapDown(CafeLayout.ingredientButtonRect(0).center);
+    expect(controller.customers.any((c) => !c.isEmpty), isTrue);
+    controller.dispose();
+  });
+}

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="description" content="とれたて！いちごの王さまカフェ - スマホ縦画面(9:16)スピードスイーツクッキングゲーム">
+  <meta name="theme-color" content="#F43F5E">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="いちごの王さまカフェ">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>とれたて！いちごの王さまカフェ</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #1E293B;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      overscroll-behavior: none;
+    }
+    #loading {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #FFF1F2 0%, #FBCFE8 55%, #1E293B 100%);
+      color: #6B3A2E;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
+      font-weight: 800;
+      z-index: 9999;
+      transition: opacity 0.3s ease;
+    }
+    #loading .badge {
+      background: linear-gradient(180deg, #FB7185, #F43F5E);
+      border: 3px solid #FBBF24;
+      color: #FFFFFF;
+      padding: 12px 24px;
+      border-radius: 999px;
+      box-shadow: 0 6px 18px rgba(30, 41, 59, 0.35);
+      font-size: 18px;
+      letter-spacing: 0.04em;
+    }
+    #loading .sub {
+      margin-top: 12px;
+      font-size: 13px;
+      color: #FFF1F2;
+      text-shadow: 0 1px 3px rgba(30, 41, 59, 0.7);
+    }
+  </style>
+</head>
+<body>
+  <div id="loading">
+    <div class="badge">🍓 とれたて！いちごの王さまカフェ 👑</div>
+    <div class="sub">Loading Cafe Kitchen...</div>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('loading');
+      if (el) {
+        el.style.opacity = '0';
+        setTimeout(function () { el.remove(); }, 300);
+      }
+    });
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

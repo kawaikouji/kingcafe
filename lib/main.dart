@@ -1,0 +1,185 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+
+import 'game/cafe_game_controller.dart';
+import 'models/game_models.dart';
+import 'painters/cafe_game_painter.dart';
+import 'widgets/cafe_overlays.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // スマホ縦画面（9:16）固定
+  await SystemChrome.setPreferredOrientations(<DeviceOrientation>[
+    DeviceOrientation.portraitUp,
+  ]);
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+      systemNavigationBarColor: CafePalette.darkNavyDeep,
+    ),
+  );
+  runApp(const StrawberryKingCafeApp());
+}
+
+class StrawberryKingCafeApp extends StatelessWidget {
+  const StrawberryKingCafeApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'とれたて！いちごの王さまカフェ',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: CafePalette.hudPink,
+          brightness: Brightness.light,
+        ),
+      ),
+      home: const CafeGameScreen(),
+    );
+  }
+}
+
+class CafeGameScreen extends StatefulWidget {
+  const CafeGameScreen({super.key});
+
+  @override
+  State<CafeGameScreen> createState() => _CafeGameScreenState();
+}
+
+class _CafeGameScreenState extends State<CafeGameScreen>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  late final CafeGameController _controller;
+  late final Ticker _ticker;
+  Duration _lastElapsed = Duration.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _controller = CafeGameController();
+    unawaited(_controller.initialize());
+    _ticker = createTicker(_onTick)..start();
+  }
+
+  void _onTick(Duration elapsed) {
+    final dtMicros = (elapsed - _lastElapsed).inMicroseconds;
+    _lastElapsed = elapsed;
+    if (dtMicros <= 0) return;
+    _controller.update(dtMicros / 1000000.0);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+      if (_controller.phase == GamePhase.playing) {
+        _controller.pauseGame();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _ticker.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: CafePalette.darkNavyDeep,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment.center,
+            radius: 1.2,
+            colors: <Color>[
+              Color(0xFF312E4F),
+              CafePalette.darkNavy,
+              CafePalette.darkNavyDeep,
+            ],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: AspectRatio(
+              aspectRatio: CafeLayout.width / CafeLayout.height,
+              child: _CafeViewport(controller: _controller),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 論理サイズ 360x640 にフィットし、タップ／上スワイプとオーバーレイを重ねるビューポート
+class _CafeViewport extends StatelessWidget {
+  const _CafeViewport({required this.controller});
+
+  final CafeGameController controller;
+
+  Offset _toLogical(Offset localPos, Size boxSize) {
+    if (boxSize.width <= 0 || boxSize.height <= 0) return Offset.zero;
+    return Offset(
+      localPos.dx * CafeLayout.width / boxSize.width,
+      localPos.dy * CafeLayout.height / boxSize.height,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final boxSize = Size(constraints.maxWidth, constraints.maxHeight);
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              Listener(
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: (PointerDownEvent e) {
+                  final pos = _toLogical(e.localPosition, boxSize);
+                  controller.handlePointerDown(e.pointer, pos);
+                },
+                onPointerMove: (PointerMoveEvent e) {
+                  final pos = _toLogical(e.localPosition, boxSize);
+                  controller.handlePointerMove(e.pointer, pos);
+                },
+                onPointerUp: (PointerUpEvent e) {
+                  controller.handlePointerUp(e.pointer);
+                },
+                onPointerCancel: (PointerCancelEvent e) {
+                  controller.handlePointerUp(e.pointer);
+                },
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: CafeGamePainter(controller: controller),
+                    size: Size.infinite,
+                  ),
+                ),
+              ),
+              AnimatedBuilder(
+                animation: controller,
+                builder: (BuildContext context, _) {
+                  return IgnorePointer(
+                    ignoring: controller.phase == GamePhase.playing,
+                    child: CafeOverlayLayer(controller: controller),
+                  );
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
