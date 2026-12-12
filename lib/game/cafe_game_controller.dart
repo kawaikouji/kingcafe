@@ -766,10 +766,7 @@ class CafeGameController extends ChangeNotifier {
         FloatingEffect(
           text: isFeverSpecial ? 'FEVER PERFECT!' : 'PERFECT ORDER!',
           subText: '+$totalEarnedScore${comboTag != null ? '  $comboTag' : ''}',
-          position: Offset(
-            (CafeLayout.customerCenterX[slot.slotIndex] + 180) / 2 + 22,
-            318,
-          ),
+          position: const Offset(274, 326),
           style: FloatingStyle.perfectRibbon,
           duration: 1.25,
         ),

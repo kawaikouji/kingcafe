@@ -4,8 +4,7 @@ import '../game/cafe_game_controller.dart';
 import '../models/game_models.dart';
 import 'draw_helpers.dart';
 
-/// 3匹の動物お客さん（吹き出し注文＋レシピアイコン＋待ち時間バー）と
-/// 主役「いちごの王さま」＆銀トレイ盛り付けを描画するペインター
+/// 画面イメージ準拠の絵本＆パステル調 動物お客さん3匹・吹き出し・いちごの王さまペインター
 abstract final class CafeCharactersPainter {
   static void paintCustomers(Canvas canvas, CafeGameController game) {
     for (int i = 0; i < game.customers.length; i++) {
@@ -30,12 +29,11 @@ abstract final class CafeCharactersPainter {
     double cx,
     bool isTarget,
   ) {
-    // 退店中（笑顔または怒りフェードアウト）
     if (slot.isEmpty) {
       if (slot.happyTimer > 0) {
         final alpha = (slot.happyTimer / 0.65).clamp(0.0, 1.0);
         canvas.saveLayer(
-          Rect.fromCenter(center: Offset(cx, 232), width: 100, height: 110),
+          Rect.fromCenter(center: Offset(cx, 232), width: 108, height: 118),
           Paint()..color = Colors.white.withValues(alpha: alpha),
         );
         _drawAnimalBody(
@@ -45,13 +43,12 @@ abstract final class CafeCharactersPainter {
           happy: true,
           angry: false,
           sweating: false,
-          time: game.elapsedTotal,
         );
         canvas.restore();
       } else if (slot.angryTimer > 0) {
         final alpha = (slot.angryTimer / 0.85).clamp(0.0, 1.0);
         canvas.saveLayer(
-          Rect.fromCenter(center: Offset(cx, 232), width: 100, height: 110),
+          Rect.fromCenter(center: Offset(cx, 232), width: 108, height: 118),
           Paint()..color = Colors.white.withValues(alpha: alpha),
         );
         final shake = math.sin(game.elapsedTotal * 45) * 3.0;
@@ -62,17 +59,15 @@ abstract final class CafeCharactersPainter {
           happy: false,
           angry: true,
           sweating: false,
-          time: game.elapsedTotal,
         );
         canvas.restore();
       }
       return;
     }
 
-    // 登場アニメ＆呼吸揺れ
     final easeOut = 1.0 - math.pow(1.0 - slot.enterProgress, 3).toDouble();
     final enterOffsetY = (1.0 - easeOut) * 26.0;
-    final breath = math.sin(game.elapsedTotal * 3.0 + slot.slotIndex * 1.6) * 1.8;
+    final breath = math.sin(game.elapsedTotal * 3.0 + slot.slotIndex * 1.6) * 1.6;
     final bounce = slot.bounceTimer > 0
         ? -math.sin(slot.bounceTimer * math.pi * 4) * 5.0
         : 0.0;
@@ -80,7 +75,7 @@ abstract final class CafeCharactersPainter {
         ? math.sin(game.elapsedTotal * 28.0) * 1.8
         : 0.0;
 
-    final pos = Offset(cx + urgentShake, 236 + enterOffsetY + breath + bounce);
+    final pos = Offset(cx + urgentShake, 235 + enterOffsetY + breath + bounce);
     _drawAnimalBody(
       canvas,
       slot.animal,
@@ -88,24 +83,24 @@ abstract final class CafeCharactersPainter {
       happy: slot.happyTimer > 0 || game.isFever,
       angry: false,
       sweating: !game.isFever && slot.patience < 0.30,
-      time: game.elapsedTotal,
     );
 
-    // ターゲット中のお客さんにはカウンター上にキラキラハイライト
     if (isTarget) {
       CafeDrawHelpers.drawSparkle(
         canvas,
-        Offset(cx - 34, 224),
+        Offset(cx - 35, 224),
         5.5,
         color: CafePalette.hudGoldLight,
-        rotation: game.elapsedTotal * 2.4,
+        rotation: game.elapsedTotal * 2.2,
+        glow: true,
       );
       CafeDrawHelpers.drawSparkle(
         canvas,
-        Offset(cx + 34, 224),
+        Offset(cx + 35, 224),
         5.0,
         color: CafePalette.hudPinkLight,
-        rotation: -game.elapsedTotal * 2.4,
+        rotation: -game.elapsedTotal * 2.2,
+        glow: true,
       );
     }
   }
@@ -117,7 +112,6 @@ abstract final class CafeCharactersPainter {
     required bool happy,
     required bool angry,
     required bool sweating,
-    required double time,
   }) {
     canvas.save();
     canvas.translate(center.dx, center.dy);
@@ -133,24 +127,23 @@ abstract final class CafeCharactersPainter {
     // 焦り汗マーク
     if (sweating) {
       final dropPath = Path()
-        ..moveTo(24, -14)
-        ..quadraticBezierTo(30, -4, 24, -1)
-        ..quadraticBezierTo(18, -4, 24, -14)
+        ..moveTo(25, -14)
+        ..quadraticBezierTo(31, -4, 25, -1)
+        ..quadraticBezierTo(19, -4, 25, -14)
         ..close();
       canvas.drawPath(dropPath, Paint()..color = const Color(0xFF38BDF8));
-      canvas.drawPath(dropPath, CafeDrawHelpers.outlinePaint(width: 1.1));
+      canvas.drawPath(dropPath, CafeDrawHelpers.outlinePaint(width: 1.0));
     }
 
     // 怒り青筋マーク
     if (angry) {
       final angryPaint = CafeDrawHelpers.outlinePaint(
-        width: 2.2,
+        width: 2.0,
         color: CafePalette.strawberryRed,
       );
       canvas.drawLine(const Offset(18, -22), const Offset(24, -18), angryPaint);
       canvas.drawLine(const Offset(24, -22), const Offset(18, -18), angryPaint);
     }
-
     canvas.restore();
   }
 
@@ -160,62 +153,109 @@ abstract final class CafeCharactersPainter {
     required bool angry,
     required bool sweating,
   }) {
-    final stroke = CafeDrawHelpers.outlinePaint(width: 1.9);
+    final stroke = CafeDrawHelpers.outlinePaint(width: 1.6);
 
-    // 長い両耳
+    // 長い両耳（少し外へ開いた愛らしいシルエット）
     void drawEar(double x, double tilt) {
       canvas.save();
-      canvas.translate(x, -26);
+      canvas.translate(x, -25);
       canvas.rotate(tilt);
-      final outer = const Rect.fromLTWH(-7.5, -26, 15, 32);
-      canvas.drawOval(outer, Paint()..color = Colors.white);
+      const outer = Rect.fromLTWH(-7.5, -28, 15, 34);
+      canvas.drawOval(
+        outer,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[Colors.white, Color(0xFFFFF1F2)],
+          ).createShader(outer),
+      );
       canvas.drawOval(outer, stroke);
-      final inner = const Rect.fromLTWH(-4.0, -21, 8, 22);
-      canvas.drawOval(inner, Paint()..color = const Color(0xFFFBCFE8));
+      const inner = Rect.fromLTWH(-4.0, -22, 8, 22);
+      canvas.drawOval(
+        inner,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[Color(0xFFFCE7F3), Color(0xFFF9A8D4)],
+          ).createShader(inner),
+      );
       canvas.restore();
     }
 
-    drawEar(-12, -0.14);
-    drawEar(12, 0.14);
+    drawEar(-12, -0.18);
+    drawEar(12, 0.18);
 
-    // 胴体（白い肩）
+    // 白い丸い肩＆体
     final body = Path()
-      ..moveTo(-22, 30)
-      ..quadraticBezierTo(-18, 12, 0, 12)
-      ..quadraticBezierTo(18, 12, 22, 30)
+      ..moveTo(-23, 30)
+      ..quadraticBezierTo(-19, 12, 0, 12)
+      ..quadraticBezierTo(19, 12, 23, 30)
       ..close();
-    canvas.drawPath(body, Paint()..color = Colors.white);
+    canvas.drawPath(
+      body,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[Colors.white, Color(0xFFF8ECEE)],
+        ).createShader(const Rect.fromLTWH(-23, 12, 46, 18)),
+    );
     canvas.drawPath(body, stroke);
 
-    // 顔
-    final head = const Rect.fromLTWH(-26, -24, 52, 42);
+    // カウンターに乗せた小さな前足
+    for (final px in <double>[-13.0, 13.0]) {
+      canvas.drawOval(Rect.fromCenter(center: Offset(px, 27), width: 11, height: 8), Paint()..color = Colors.white);
+      canvas.drawOval(Rect.fromCenter(center: Offset(px, 27), width: 11, height: 8), CafeDrawHelpers.outlinePaint(width: 1.3));
+    }
+
+    // あご下の柔らかい影
     canvas.drawOval(
+      const Rect.fromLTWH(-18, 13, 36, 8),
+      CafeDrawHelpers.softBlurPaint(const Color(0xFFD6A8B2).withValues(alpha: 0.32), 3.0),
+    );
+
+    // ふっくらウサギ顔（下ぶくれの可愛らしい頬ライン）
+    final head = Path()
+      ..moveTo(0, -24)
+      ..cubicTo(24, -24, 29, -4, 26, 9)
+      ..cubicTo(22, 20, -22, 20, -26, 9)
+      ..cubicTo(-29, -4, -24, -24, 0, -24)
+      ..close();
+    canvas.drawPath(
       head,
       Paint()
         ..shader = const RadialGradient(
-          center: Alignment(-0.2, -0.3),
-          colors: <Color>[Colors.white, Color(0xFFFFF5F5)],
-        ).createShader(head),
+          center: Alignment(-0.2, -0.35),
+          radius: 0.95,
+          colors: <Color>[Colors.white, Color(0xFFFFFAFA), Color(0xFFFCEAEF)],
+        ).createShader(const Rect.fromLTWH(-28, -24, 56, 44)),
     );
-    canvas.drawOval(head, stroke);
+    canvas.drawPath(head, stroke);
 
-    // 右耳元の可愛いピンクのリボン
+    // 右耳付け根のふっくらピンク立体リボン
     canvas.save();
-    canvas.translate(12, -24);
-    canvas.rotate(0.28);
-    final ribbonPaint = Paint()..color = const Color(0xFFF9A8D4);
-    canvas.drawOval(const Rect.fromLTWH(-12, -5, 11, 10), ribbonPaint);
-    canvas.drawOval(const Rect.fromLTWH(-12, -5, 11, 10), CafeDrawHelpers.outlinePaint(width: 1.4));
-    canvas.drawOval(const Rect.fromLTWH(1, -5, 11, 10), ribbonPaint);
-    canvas.drawOval(const Rect.fromLTWH(1, -5, 11, 10), CafeDrawHelpers.outlinePaint(width: 1.4));
-    canvas.drawCircle(Offset.zero, 3.6, Paint()..color = const Color(0xFFF472B6));
-    canvas.drawCircle(Offset.zero, 3.6, CafeDrawHelpers.outlinePaint(width: 1.3));
+    canvas.translate(13, -22);
+    canvas.rotate(0.32);
+    final bowGrad = const LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: <Color>[Color(0xFFFBCFE8), Color(0xFFF472B6)],
+    ).createShader(const Rect.fromLTWH(-13, -6, 26, 12));
+    final bowPaint = Paint()..shader = bowGrad;
+    canvas.drawOval(const Rect.fromLTWH(-13, -5.5, 11.5, 10.5), bowPaint);
+    canvas.drawOval(const Rect.fromLTWH(-13, -5.5, 11.5, 10.5), CafeDrawHelpers.outlinePaint(width: 1.2));
+    canvas.drawOval(const Rect.fromLTWH(1.5, -5.5, 11.5, 10.5), bowPaint);
+    canvas.drawOval(const Rect.fromLTWH(1.5, -5.5, 11.5, 10.5), CafeDrawHelpers.outlinePaint(width: 1.2));
+    canvas.drawCircle(Offset.zero, 3.8, Paint()..color = const Color(0xFFF472B6));
+    canvas.drawCircle(Offset.zero, 3.8, CafeDrawHelpers.outlinePaint(width: 1.2));
     canvas.restore();
 
-    _drawCuteFace(
+    _drawCuteAnimalFace(
       canvas,
-      eyeY: -3,
-      eyeSpan: 11,
+      eyeY: -2,
+      eyeSpan: 11.5,
       cheekColor: const Color(0xFFFDA4AF),
       happy: happy,
       angry: angry,
@@ -230,15 +270,24 @@ abstract final class CafeCharactersPainter {
     required bool angry,
     required bool sweating,
   }) {
-    final stroke = CafeDrawHelpers.outlinePaint(width: 1.9);
-    const bearBrown = Color(0xFFC59369);
-    const bearLight = Color(0xFFE6C5A3);
+    final stroke = CafeDrawHelpers.outlinePaint(width: 1.6);
+    const bearLight = Color(0xFFD9AE86);
+    const bearMid = Color(0xFFC39268);
+    const bearDark = Color(0xFFA8764F);
 
-    // 丸耳
-    for (final ex in <double>[-20.0, 20.0]) {
-      canvas.drawCircle(Offset(ex, -20), 9.5, Paint()..color = bearBrown);
-      canvas.drawCircle(Offset(ex, -20), 9.5, stroke);
-      canvas.drawCircle(Offset(ex, -20), 5.0, Paint()..color = bearLight);
+    // 立体丸耳
+    for (final ex in <double>[-20.5, 20.5]) {
+      canvas.drawCircle(
+        Offset(ex, -19),
+        10.0,
+        Paint()
+          ..shader = RadialGradient(
+            center: const Alignment(-0.2, -0.3),
+            colors: const <Color>[bearLight, bearMid],
+          ).createShader(Rect.fromCircle(center: Offset(ex, -19), radius: 10.0)),
+      );
+      canvas.drawCircle(Offset(ex, -19), 10.0, stroke);
+      canvas.drawCircle(Offset(ex, -19), 5.4, Paint()..color = const Color(0xFFF5D8BA));
     }
 
     // 胴体
@@ -247,40 +296,65 @@ abstract final class CafeCharactersPainter {
       ..quadraticBezierTo(-22, 12, 0, 12)
       ..quadraticBezierTo(22, 12, 25, 30)
       ..close();
-    canvas.drawPath(body, Paint()..color = bearBrown);
+    canvas.drawPath(
+      body,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[bearMid, bearDark],
+        ).createShader(const Rect.fromLTWH(-25, 12, 50, 18)),
+    );
     canvas.drawPath(body, stroke);
 
-    // 水玉バンダナ
+    // 水玉バンダナ（クリーム色＆小ドット）
     final scarf = Path()
-      ..moveTo(-16, 15)
-      ..quadraticBezierTo(0, 20, 16, 15)
+      ..moveTo(-17, 14)
+      ..quadraticBezierTo(0, 19, 17, 14)
       ..lineTo(0, 30)
       ..close();
-    canvas.drawPath(scarf, Paint()..color = const Color(0xFFFDE8D4));
-    canvas.drawPath(scarf, CafeDrawHelpers.outlinePaint(width: 1.4));
+    canvas.drawPath(scarf, Paint()..color = const Color(0xFFFFF1E0));
+    final sDot = Paint()..color = const Color(0xFFE6C2A0);
+    canvas.drawCircle(const Offset(-6, 19), 1.5, sDot);
+    canvas.drawCircle(const Offset(5, 19), 1.5, sDot);
+    canvas.drawCircle(const Offset(0, 24), 1.5, sDot);
+    canvas.drawPath(scarf, CafeDrawHelpers.outlinePaint(width: 1.2));
+
+    // 前足
+    for (final px in <double>[-16.0, 16.0]) {
+      canvas.drawOval(Rect.fromCenter(center: Offset(px, 27), width: 11, height: 8), Paint()..color = bearMid);
+      canvas.drawOval(Rect.fromCenter(center: Offset(px, 27), width: 11, height: 8), CafeDrawHelpers.outlinePaint(width: 1.3));
+    }
 
     // 顔
-    final head = const Rect.fromLTWH(-27, -23, 54, 42);
-    canvas.drawOval(
+    final head = Path()
+      ..moveTo(0, -23)
+      ..cubicTo(26, -23, 30, -3, 27, 9)
+      ..cubicTo(22, 20, -22, 20, -27, 9)
+      ..cubicTo(-30, -3, -26, -23, 0, -23)
+      ..close();
+    canvas.drawPath(
       head,
       Paint()
         ..shader = const RadialGradient(
           center: Alignment(-0.2, -0.35),
-          colors: <Color>[Color(0xFFD6A880), bearBrown],
-        ).createShader(head),
+          radius: 0.95,
+          colors: <Color>[bearLight, bearMid, bearDark],
+          stops: <double>[0.0, 0.65, 1.0],
+        ).createShader(const Rect.fromLTWH(-29, -23, 58, 43)),
     );
-    canvas.drawOval(head, stroke);
+    canvas.drawPath(head, stroke);
 
-    // クリーム色の口周り
+    // クリームマズル
     canvas.drawOval(
-      const Rect.fromLTWH(-11, -1, 22, 15),
-      Paint()..color = const Color(0xFFFFF3E0),
+      const Rect.fromLTWH(-12, -1, 24, 16),
+      Paint()..color = const Color(0xFFFFF5E8),
     );
 
-    _drawCuteFace(
+    _drawCuteAnimalFace(
       canvas,
       eyeY: -4,
-      eyeSpan: 12,
+      eyeSpan: 12.5,
       cheekColor: const Color(0xFFFCA5A5),
       happy: happy,
       angry: angry,
@@ -295,101 +369,137 @@ abstract final class CafeCharactersPainter {
     required bool angry,
     required bool sweating,
   }) {
-    final stroke = CafeDrawHelpers.outlinePaint(width: 1.9);
+    final stroke = CafeDrawHelpers.outlinePaint(width: 1.6);
 
     // まん丸ひよこボディ
     final body = Path()
-      ..moveTo(-26, 30)
-      ..quadraticBezierTo(-26, 10, -20, 4)
+      ..moveTo(-27, 30)
+      ..quadraticBezierTo(-27, 10, -20, 4)
       ..quadraticBezierTo(0, 8, 20, 4)
-      ..quadraticBezierTo(26, 10, 26, 30)
+      ..quadraticBezierTo(27, 10, 27, 30)
       ..close();
-    canvas.drawPath(body, Paint()..color = const Color(0xFFFDE047));
+    canvas.drawPath(
+      body,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[Color(0xFFFEF08A), Color(0xFFFACC15)],
+        ).createShader(const Rect.fromLTWH(-27, 4, 54, 26)),
+    );
     canvas.drawPath(body, stroke);
 
-    // 顔
-    final head = const Rect.fromLTWH(-25, -22, 50, 42);
+    // ふっくら丸顔
+    const headRect = Rect.fromLTWH(-26, -22, 52, 42);
     canvas.drawOval(
-      head,
+      headRect,
       Paint()
         ..shader = const RadialGradient(
           center: Alignment(-0.25, -0.35),
-          colors: <Color>[Color(0xFFFEF08A), Color(0xFFFACC15)],
-        ).createShader(head),
+          radius: 0.95,
+          colors: <Color>[Color(0xFFFFF9C4), Color(0xFFFDE047), Color(0xFFF59E0B)],
+          stops: <double>[0.0, 0.68, 1.0],
+        ).createShader(headRect),
     );
-    canvas.drawOval(head, stroke);
+    canvas.drawOval(headRect, stroke);
 
-    // 頭の真っ赤ないちご帽！
+    // 頭のつやつや立体いちごベレー帽！
     canvas.save();
     canvas.translate(9, -22);
     canvas.rotate(0.28);
-    final hatRect = const Rect.fromLTWH(-15, -10, 30, 18);
+    const hatRect = Rect.fromLTWH(-16, -10, 32, 19);
     canvas.drawOval(
       hatRect,
       Paint()
         ..shader = const RadialGradient(
-          center: Alignment(-0.3, -0.3),
-          colors: <Color>[Color(0xFFFF6B7A), CafePalette.strawberryRed],
+          center: Alignment(-0.3, -0.35),
+          colors: <Color>[Color(0xFFFF7A85), Color(0xFFEF4444), Color(0xFFB91C1C)],
         ).createShader(hatRect),
     );
-    canvas.drawOval(hatRect, CafeDrawHelpers.outlinePaint(width: 1.5));
-    // 種
+    // 光沢
+    canvas.drawOval(
+      const Rect.fromLTWH(-9, -7, 8, 4),
+      Paint()..color = Colors.white.withValues(alpha: 0.42),
+    );
+    // 種つぶつぶ
     final seed = Paint()..color = const Color(0xFFFEF08A);
-    canvas.drawCircle(const Offset(-6, -1), 1.2, seed);
-    canvas.drawCircle(const Offset(0, 2), 1.2, seed);
-    canvas.drawCircle(const Offset(6, -1), 1.2, seed);
-    // 緑ヘタ
+    for (final s in const <Offset>[
+      Offset(-7, 0),
+      Offset(-1, 3),
+      Offset(6, 0),
+      Offset(2, -4),
+      Offset(10, 2),
+    ]) {
+      canvas.drawCircle(s, 1.2, seed);
+    }
+    canvas.drawOval(hatRect, CafeDrawHelpers.outlinePaint(width: 1.3));
+    // 5枚緑ヘタ
     final leaf = Path()
       ..moveTo(0, -10)
-      ..lineTo(-8, -14)
-      ..lineTo(-2, -7)
-      ..lineTo(0, -13)
-      ..lineTo(2, -7)
-      ..lineTo(8, -14)
+      ..lineTo(-9, -14)
+      ..lineTo(-3, -7)
+      ..lineTo(0, -14)
+      ..lineTo(3, -7)
+      ..lineTo(9, -14)
       ..close();
     canvas.drawPath(leaf, Paint()..color = CafePalette.leafGreen);
-    canvas.drawPath(leaf, CafeDrawHelpers.outlinePaint(width: 1.1));
+    canvas.drawPath(leaf, CafeDrawHelpers.outlinePaint(width: 1.0));
     canvas.restore();
 
-    // 瞳＆ほっぺ
-    final eyePaint = Paint()..color = CafePalette.outlineBrown;
+    // ぼかしほっぺ
+    canvas.drawOval(
+      const Rect.fromLTWH(-22, 0, 10, 6.5),
+      CafeDrawHelpers.softBlurPaint(const Color(0xFFFDA4AF).withValues(alpha: 0.72), 2.5),
+    );
+    canvas.drawOval(
+      const Rect.fromLTWH(12, 0, 10, 6.5),
+      CafeDrawHelpers.softBlurPaint(const Color(0xFFFDA4AF).withValues(alpha: 0.72), 2.5),
+    );
+
+    // ウルウル2点ハイライト瞳
     if (happy) {
-      for (final ex in <double>[-11.0, 11.0]) {
+      for (final ex in <double>[-11.5, 11.5]) {
         final arc = Path()
-          ..moveTo(ex - 4, -2)
-          ..quadraticBezierTo(ex, -7, ex + 4, -2);
-        canvas.drawPath(arc, CafeDrawHelpers.outlinePaint(width: 2.0));
+          ..moveTo(ex - 4, -1.5)
+          ..quadraticBezierTo(ex, -7, ex + 4, -1.5);
+        canvas.drawPath(arc, CafeDrawHelpers.outlinePaint(width: 1.8));
       }
     } else {
-      for (final ex in <double>[-11.0, 11.0]) {
-        canvas.drawCircle(Offset(ex, -3), 3.1, eyePaint);
-        canvas.drawCircle(Offset(ex - 1, -4.2), 1.0, Paint()..color = Colors.white);
+      for (final ex in <double>[-11.5, 11.5]) {
+        canvas.drawCircle(Offset(ex, -2.5), 3.3, Paint()..color = CafeDrawHelpers.warmLine);
+        canvas.drawCircle(Offset(ex - 1.1, -3.7), 1.15, Paint()..color = Colors.white);
+        canvas.drawCircle(Offset(ex + 1.0, -1.4), 0.55, Paint()..color = Colors.white.withValues(alpha: 0.8));
       }
       if (angry) {
         canvas.drawLine(const Offset(-15, -8), const Offset(-7, -5), stroke);
         canvas.drawLine(const Offset(15, -8), const Offset(7, -5), stroke);
       }
     }
-    canvas.drawOval(
-      const Rect.fromLTWH(-20, 1, 8, 5),
-      Paint()..color = const Color(0xFFFDA4AF).withValues(alpha: 0.75),
-    );
-    canvas.drawOval(
-      const Rect.fromLTWH(12, 1, 8, 5),
-      Paint()..color = const Color(0xFFFDA4AF).withValues(alpha: 0.75),
-    );
 
-    // オレンジのくちばし
+    // ぷっくりオレンジくちばし
     final beak = Path()
-      ..moveTo(-6, 1)
-      ..quadraticBezierTo(0, -4, 6, 1)
-      ..quadraticBezierTo(0, 7, -6, 1)
+      ..moveTo(-6.5, 1.5)
+      ..quadraticBezierTo(0, -4.5, 6.5, 1.5)
+      ..quadraticBezierTo(0, 7.5, -6.5, 1.5)
       ..close();
-    canvas.drawPath(beak, Paint()..color = const Color(0xFFFB923C));
-    canvas.drawPath(beak, CafeDrawHelpers.outlinePaint(width: 1.4));
+    canvas.drawPath(
+      beak,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[Color(0xFFFDBA74), Color(0xFFF97316)],
+        ).createShader(const Rect.fromLTWH(-7, -4, 14, 12)),
+    );
+    canvas.drawPath(beak, CafeDrawHelpers.outlinePaint(width: 1.3));
+    canvas.drawLine(
+      const Offset(-4, 2),
+      const Offset(4, 2),
+      CafeDrawHelpers.outlinePaint(width: 0.9, color: const Color(0xFFC2410C)),
+    );
   }
 
-  static void _drawCuteFace(
+  static void _drawCuteAnimalFace(
     Canvas canvas, {
     required double eyeY,
     required double eyeSpan,
@@ -399,20 +509,30 @@ abstract final class CafeCharactersPainter {
     required bool sweating,
     required bool hasMuzzle,
   }) {
-    final stroke = CafeDrawHelpers.outlinePaint(width: 1.8);
-    final eyePaint = Paint()..color = CafePalette.outlineBrown;
+    final stroke = CafeDrawHelpers.outlinePaint(width: 1.6);
+
+    // ふんわりエアブラシほっぺ（ブラー効果）
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(-eyeSpan - 5, eyeY + 6.5), width: 11, height: 6.5),
+      CafeDrawHelpers.softBlurPaint(cheekColor.withValues(alpha: 0.72), 2.8),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(eyeSpan + 5, eyeY + 6.5), width: 11, height: 6.5),
+      CafeDrawHelpers.softBlurPaint(cheekColor.withValues(alpha: 0.72), 2.8),
+    );
 
     if (happy) {
       for (final ex in <double>[-eyeSpan, eyeSpan]) {
         final arc = Path()
           ..moveTo(ex - 4, eyeY + 1)
-          ..quadraticBezierTo(ex, eyeY - 4.5, ex + 4, eyeY + 1);
+          ..quadraticBezierTo(ex, eyeY - 5, ex + 4, eyeY + 1);
         canvas.drawPath(arc, stroke);
       }
     } else {
       for (final ex in <double>[-eyeSpan, eyeSpan]) {
-        canvas.drawCircle(Offset(ex, eyeY), 3.2, eyePaint);
-        canvas.drawCircle(Offset(ex - 1.1, eyeY - 1.2), 1.1, Paint()..color = Colors.white);
+        canvas.drawCircle(Offset(ex, eyeY), 3.4, Paint()..color = CafeDrawHelpers.warmLine);
+        canvas.drawCircle(Offset(ex - 1.1, eyeY - 1.2), 1.2, Paint()..color = Colors.white);
+        canvas.drawCircle(Offset(ex + 1.0, eyeY + 1.0), 0.55, Paint()..color = Colors.white.withValues(alpha: 0.8));
       }
       if (angry) {
         canvas.drawLine(Offset(-eyeSpan - 4, eyeY - 6), Offset(-eyeSpan + 4, eyeY - 3), stroke);
@@ -420,48 +540,41 @@ abstract final class CafeCharactersPainter {
       }
     }
 
-    // ほっぺ
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(-eyeSpan - 5, eyeY + 6), width: 9, height: 5.5),
-      Paint()..color = cheekColor.withValues(alpha: 0.7),
-    );
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(eyeSpan + 5, eyeY + 6), width: 9, height: 5.5),
-      Paint()..color = cheekColor.withValues(alpha: 0.7),
-    );
-
-    // 鼻＆口
+    // 鼻＆笑顔の口（ピンクの小さな舌付き）
     if (hasMuzzle) {
       canvas.drawOval(
-        Rect.fromCenter(center: Offset(0, eyeY + 5), width: 6, height: 4.5),
-        eyePaint,
+        Rect.fromCenter(center: Offset(0, eyeY + 5), width: 6.5, height: 4.8),
+        Paint()..color = CafeDrawHelpers.warmLine,
       );
+      canvas.drawCircle(Offset(-1.0, eyeY + 4.0), 0.9, Paint()..color = Colors.white.withValues(alpha: 0.7));
     } else {
-      canvas.drawCircle(Offset(0, eyeY + 3.5), 1.7, Paint()..color = const Color(0xFFF472B6));
+      canvas.drawCircle(Offset(0, eyeY + 3.8), 1.7, Paint()..color = const Color(0xFFF472B6));
     }
 
     if (angry || sweating) {
-      // への字または焦り口
       final mouth = Path()
         ..moveTo(-4, eyeY + 11)
         ..quadraticBezierTo(0, eyeY + 7.5, 4, eyeY + 11);
       canvas.drawPath(mouth, stroke);
     } else {
-      // にっこり猫口
       final smile = Path()
-        ..moveTo(-4.5, eyeY + 8)
-        ..quadraticBezierTo(0, eyeY + 13.5, 4.5, eyeY + 8);
+        ..moveTo(-4.8, eyeY + 7.8)
+        ..quadraticBezierTo(-2.2, eyeY + 11.2, 0, eyeY + 9.0)
+        ..quadraticBezierTo(2.2, eyeY + 11.2, 4.8, eyeY + 7.8);
       canvas.drawPath(smile, stroke);
-      if (happy) {
-        canvas.drawOval(
-          Rect.fromCenter(center: Offset(0, eyeY + 10.5), width: 5.5, height: 4.5),
-          Paint()..color = const Color(0xFFFB7185),
-        );
-      }
+      // 可愛いピンクの舌
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(0, eyeY + 11.5), width: 5.0, height: 4.0),
+        Paint()..color = const Color(0xFFFB7185),
+      );
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(0, eyeY + 11.5), width: 5.0, height: 4.0),
+        CafeDrawHelpers.outlinePaint(width: 1.0),
+      );
     }
   }
 
-  /// 頭上の注文吹き出し（スイーツイラスト＋順番レシピアイコン＋待ち時間バー）
+  /// 頭上の注文吹き出し（元画像風の優雅なクリーム吹き出し＋レシピ手順＋待ち時間バー）
   static void _drawOrderBubble(
     Canvas canvas,
     CafeGameController game,
@@ -469,97 +582,97 @@ abstract final class CafeCharactersPainter {
     double cx,
     bool isTarget,
   ) {
-    // 吹き出し位置を少し下げて上部ステータス行（y: 90..105）と確実に分離
-    final bubbleRect = Rect.fromCenter(center: Offset(cx, 157), width: 100, height: 80);
-    final rrect = RRect.fromRectAndRadius(bubbleRect, const Radius.circular(13));
+    final bubbleRect = Rect.fromCenter(center: Offset(cx, 152), width: 100, height: 84);
+    final rrect = RRect.fromRectAndRadius(bubbleRect, const Radius.circular(14));
 
-    // ドロップシャドウ
+    // 柔らかいドロップシャドウ
     canvas.drawRRect(
       rrect.shift(const Offset(0, 3)),
-      Paint()..color = CafePalette.outlineBrown.withValues(alpha: 0.16),
+      CafeDrawHelpers.softBlurPaint(CafePalette.outlineBrown.withValues(alpha: 0.16), 3.0),
     );
 
-    // 吹き出し本体＋しっぽパス
     final tail = Path()
       ..moveTo(cx - 7, bubbleRect.bottom - 1)
       ..lineTo(cx, bubbleRect.bottom + 10)
       ..lineTo(cx + 7, bubbleRect.bottom - 1)
       ..close();
 
-    final fillPaint = Paint()
-      ..color = isTarget ? const Color(0xFFFFFBF2) : const Color(0xFFFFFDF9);
+    final fillColor = isTarget ? const Color(0xFFFFFDF6) : const Color(0xFFFFFEFA);
+    final fillPaint = Paint()..color = fillColor;
     canvas.drawRRect(rrect, fillPaint);
     canvas.drawPath(tail, fillPaint);
 
-    // 外枠（ターゲット中はピンクゴールド太枠でくっきり強調）
+    // 外枠
     if (isTarget) {
       final glowPulse = 0.5 + 0.5 * math.sin(game.elapsedTotal * 7.0);
       canvas.drawRRect(
-        rrect.inflate(2.5),
-        Paint()
-          ..color = CafePalette.hudPink.withValues(alpha: 0.25 + glowPulse * 0.25)
+        rrect.inflate(2.2),
+        CafeDrawHelpers.softBlurPaint(
+          CafePalette.hudPink.withValues(alpha: 0.30 + glowPulse * 0.25),
+          3.2,
+        )
           ..style = PaintingStyle.stroke
           ..strokeWidth = 4.0,
       );
       canvas.drawRRect(
         rrect,
-        CafeDrawHelpers.outlinePaint(width: 2.6, color: CafePalette.hudPink),
+        CafeDrawHelpers.outlinePaint(width: 2.3, color: CafePalette.hudPink),
       );
     } else {
-      canvas.drawRRect(rrect, CafeDrawHelpers.outlinePaint(width: 1.8));
+      canvas.drawRRect(rrect, CafeDrawHelpers.outlinePaint(width: 1.4, color: CafeDrawHelpers.softLine));
     }
     canvas.drawPath(
       tail,
       CafeDrawHelpers.outlinePaint(
-        width: isTarget ? 2.2 : 1.7,
-        color: isTarget ? CafePalette.hudPink : CafePalette.outlineBrown,
+        width: isTarget ? 2.0 : 1.4,
+        color: isTarget ? CafePalette.hudPink : CafeDrawHelpers.softLine,
       ),
     );
-    // しっぽの境界線を白で自然に繋ぐ
+    // しっぽ付け根を自然に馴染ませる
     canvas.drawLine(
-      Offset(cx - 5.5, bubbleRect.bottom - 0.5),
-      Offset(cx + 5.5, bubbleRect.bottom - 0.5),
+      Offset(cx - 5.8, bubbleRect.bottom - 0.5),
+      Offset(cx + 5.8, bubbleRect.bottom - 0.5),
       Paint()
-        ..color = fillPaint.color
-        ..strokeWidth = 3.0,
+        ..color = fillColor
+        ..strokeWidth = 3.2,
     );
 
-    // ターゲット中バッジ（吹き出し上辺に綺麗に収め、タイマー・ライフと絶対に重ならない配置）
+    // ターゲット中バッジ（吹き出し上辺に綺麗に収まる配置）
     if (isTarget) {
-      final bob = math.sin(game.elapsedTotal * 8.0) * 1.2;
+      final bob = math.sin(game.elapsedTotal * 7.5) * 1.0;
       final tagRect = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(cx, bubbleRect.top + 2 + bob), width: 48, height: 13),
-        const Radius.circular(7),
+        Rect.fromCenter(center: Offset(cx, bubbleRect.top + 1 + bob), width: 46, height: 12.5),
+        const Radius.circular(6.5),
       );
       canvas.drawRRect(tagRect, Paint()..color = CafePalette.hudPink);
-      canvas.drawRRect(tagRect, CafeDrawHelpers.outlinePaint(width: 1.2, color: CafePalette.hudGold));
+      canvas.drawRRect(tagRect, CafeDrawHelpers.outlinePaint(width: 1.1, color: CafePalette.hudGoldLight));
       CafeDrawHelpers.drawLabel(
         canvas,
         'ORDER ▼',
-        Offset(cx, bubbleRect.top + 2 + bob),
-        fontSize: 7.5,
+        Offset(cx, bubbleRect.top + 1 + bob),
+        fontSize: 7.2,
         color: Colors.white,
         fontWeight: FontWeight.w900,
       );
     }
 
-    // 1) 上段: 完成イメージのスイーツイラスト
+    // 1) 上段: 超リッチ完成スイーツイラスト
     CafeDrawHelpers.drawFinishedSweet(
       canvas,
       slot.recipe.style,
-      Offset(cx, 139),
-      33.0,
+      Offset(cx, 134),
+      37.0,
       isFeverSpecial: game.isFever,
     );
 
-    // 2) 中段: 順番レシピのミニ材料アイコン列（左→右にタップする順番！）
+    // 2) 中段: 順番レシピミニアイコン列
     final steps = slot.recipe.steps;
     final count = steps.length;
     final slotSize = count <= 3 ? 21.0 : 19.5;
     final gap = count <= 3 ? 5.0 : 2.5;
     final totalW = count * slotSize + (count - 1) * gap;
     final startX = cx - totalW / 2 + slotSize / 2;
-    final rowY = 169.0;
+    const rowY = 166.5;
 
     for (int s = 0; s < count; s++) {
       final ix = startX + s * (slotSize + gap);
@@ -575,12 +688,12 @@ abstract final class CafeCharactersPainter {
         Paint()
           ..color = done
               ? const Color(0xFFDCFCE7)
-              : steps[s].cardColor.withValues(alpha: 0.9),
+              : steps[s].cardColor.withValues(alpha: 0.92),
       );
       canvas.drawRRect(
         pill,
         CafeDrawHelpers.outlinePaint(
-          width: isNext ? 2.0 : 1.1,
+          width: isNext ? 1.9 : 1.0,
           color: isNext
               ? CafePalette.hudPink
               : (done ? CafePalette.leafGreenDark : steps[s].borderColor),
@@ -591,20 +704,19 @@ abstract final class CafeCharactersPainter {
         canvas,
         steps[s],
         Offset(ix, rowY),
-        slotSize * 0.72,
+        slotSize * 0.74,
       );
 
       if (done) {
-        // 完了チェックマーク
         canvas.drawCircle(
           Offset(ix + slotSize * 0.34, rowY - slotSize * 0.34),
-          4.6,
+          4.5,
           Paint()..color = CafePalette.leafGreenDark,
         );
         final chk = Path()
-          ..moveTo(ix + slotSize * 0.34 - 2.2, rowY - slotSize * 0.34)
-          ..lineTo(ix + slotSize * 0.34 - 0.5, rowY - slotSize * 0.34 + 1.8)
-          ..lineTo(ix + slotSize * 0.34 + 2.4, rowY - slotSize * 0.34 - 1.8);
+          ..moveTo(ix + slotSize * 0.34 - 2.1, rowY - slotSize * 0.34)
+          ..lineTo(ix + slotSize * 0.34 - 0.5, rowY - slotSize * 0.34 + 1.7)
+          ..lineTo(ix + slotSize * 0.34 + 2.3, rowY - slotSize * 0.34 - 1.7);
         canvas.drawPath(
           chk,
           Paint()
@@ -616,10 +728,10 @@ abstract final class CafeCharactersPainter {
       }
     }
 
-    // 3) 下段: 待ち時間バー（緑→黄→赤グラデーション）
-    final barRect = Rect.fromCenter(center: Offset(cx, 188), width: 82, height: 8.5);
+    // 3) 下段: 元画像そっくりのぷっくり待ち時間バー
+    final barRect = Rect.fromCenter(center: Offset(cx, 185), width: 82, height: 8.5);
     final barRRect = RRect.fromRectAndRadius(barRect, const Radius.circular(4.5));
-    canvas.drawRRect(barRRect, Paint()..color = const Color(0xFF7C5A4B));
+    canvas.drawRRect(barRRect, Paint()..color = const Color(0xFF8C6854));
 
     final p = slot.patience.clamp(0.0, 1.0);
     if (p > 0.01) {
@@ -629,68 +741,56 @@ abstract final class CafeCharactersPainter {
 
       final List<Color> barColors;
       if (game.isFever) {
-        barColors = const <Color>[
-          Color(0xFFF472B6),
-          Color(0xFFFACC15),
-          Color(0xFF38BDF8),
-        ];
+        barColors = const <Color>[Color(0xFFF472B6), Color(0xFFFACC15), Color(0xFF38BDF8)];
       } else if (p > 0.55) {
-        barColors = const <Color>[CafePalette.patienceGreen, Color(0xFFA3E635)];
+        barColors = const <Color>[Color(0xFF4ADE80), Color(0xFFA3E635), Color(0xFFFACC15)];
       } else if (p > 0.28) {
-        barColors = const <Color>[CafePalette.patienceYellow, Color(0xFFFB923C)];
+        barColors = const <Color>[Color(0xFFFACC15), Color(0xFFFB923C)];
       } else {
         barColors = const <Color>[Color(0xFFF97316), CafePalette.patienceRed];
       }
 
       canvas.drawRRect(
         fillRRect,
-        Paint()
-          ..shader = LinearGradient(colors: barColors).createShader(barRect),
+        Paint()..shader = LinearGradient(colors: barColors).createShader(barRect),
       );
-      // 上端ハイライト
+      // ぷっくりツヤハイライト
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTWH(barRect.left + 2, barRect.top + 1.2, math.max(0, fillW - 4), 2.2),
+          Rect.fromLTWH(barRect.left + 2.5, barRect.top + 1.3, math.max(0, fillW - 5), 2.3),
           const Radius.circular(2),
         ),
-        Paint()..color = Colors.white.withValues(alpha: 0.45),
+        Paint()..color = Colors.white.withValues(alpha: 0.52),
       );
     }
-    canvas.drawRRect(barRRect, CafeDrawHelpers.outlinePaint(width: 1.4));
+    canvas.drawRRect(barRRect, CafeDrawHelpers.outlinePaint(width: 1.3));
   }
 
-  /// 主役「いちごの王さま」＆銀トレイの盛り付けスイーツ描画
+  /// 主役「いちごの王さま」（元画像準拠の愛らしい2頭身＆豪華王冠＋コック帽）＆銀トレイ盛り付け
   static void paintStrawberryKingAndTray(Canvas canvas, CafeGameController game) {
     final bounceY = -math.sin(game.kingBounce * math.pi) * 10.0;
-    final idleBob = math.sin(game.elapsedTotal * 3.4) * 2.0;
-    final kingCenter = CafeLayout.kingCenter.translate(0, bounceY + idleBob);
+    final idleBob = math.sin(game.elapsedTotal * 3.4) * 1.8;
+    final kingCenter = CafeLayout.kingCenter.translate(0, -3 + bounceY + idleBob);
 
     canvas.save();
     canvas.translate(kingCenter.dx, kingCenter.dy);
 
-    // FEVER中は王さまの背後に黄金オーラ
+    // FEVER中は王さまの背後に虹色＆黄金オーラ
     if (game.isFever) {
       canvas.drawCircle(
         const Offset(0, -4),
-        52,
-        Paint()
-          ..shader = RadialGradient(
-            colors: <Color>[
-              CafePalette.hudGoldLight.withValues(alpha: 0.65),
-              CafePalette.hudPinkLight.withValues(alpha: 0.25),
-              Colors.transparent,
-            ],
-          ).createShader(Rect.fromCircle(center: const Offset(0, -4), radius: 52)),
+        58,
+        CafeDrawHelpers.softBlurPaint(CafePalette.hudGoldLight.withValues(alpha: 0.65), 14),
       );
     }
 
-    final stroke = CafeDrawHelpers.outlinePaint(width: 2.2);
+    final stroke = CafeDrawHelpers.outlinePaint(width: 1.8);
 
-    // 白いコック服の胴体
+    // 白いコック服の胴体（ぷっくり袖付き）
     final coat = Path()
-      ..moveTo(-28, 42)
-      ..quadraticBezierTo(-28, 12, 0, 12)
-      ..quadraticBezierTo(28, 12, 28, 42)
+      ..moveTo(-31, 45)
+      ..quadraticBezierTo(-31, 13, 0, 13)
+      ..quadraticBezierTo(31, 13, 31, 45)
       ..close();
     canvas.drawPath(
       coat,
@@ -698,119 +798,158 @@ abstract final class CafeCharactersPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: <Color>[Colors.white, Color(0xFFF1F5F9)],
-        ).createShader(const Rect.fromLTWH(-28, 12, 56, 32)),
+          colors: <Color>[Colors.white, Color(0xFFF1F5F9), Color(0xFFE2E8F0)],
+        ).createShader(const Rect.fromLTWH(-31, 13, 62, 32)),
     );
     canvas.drawPath(coat, stroke);
 
-    // コック服の赤いボタン＆スカーフ
+    // コック服の襟＆赤いスカーフ＆ボタン
     final scarf = Path()
-      ..moveTo(-13, 16)
-      ..quadraticBezierTo(0, 25, 13, 16)
-      ..lineTo(5, 29)
-      ..lineTo(-5, 29)
+      ..moveTo(-14, 17)
+      ..quadraticBezierTo(0, 26, 14, 17)
+      ..lineTo(6, 30)
+      ..lineTo(-6, 30)
       ..close();
     canvas.drawPath(scarf, Paint()..color = CafePalette.strawberryRed);
-    canvas.drawPath(scarf, CafeDrawHelpers.outlinePaint(width: 1.5));
+    canvas.drawPath(scarf, CafeDrawHelpers.outlinePaint(width: 1.3));
+    canvas.drawCircle(const Offset(-7, 35), 2.0, Paint()..color = const Color(0xFF94A3B8));
+    canvas.drawCircle(const Offset(7, 35), 2.0, Paint()..color = const Color(0xFF94A3B8));
 
-    // 真っ赤ないちご頭巾
+    // 真っ赤なふっくらいちご頭巾（大きめ2頭身・球体ツヤグラデ！）
     final hoodPath = Path()
-      ..moveTo(0, -34)
-      ..cubicTo(36, -34, 42, -2, 28, 18)
-      ..cubicTo(16, 28, -16, 28, -28, 18)
-      ..cubicTo(-42, -2, -36, -34, 0, -34)
+      ..moveTo(0, -39)
+      ..cubicTo(40, -39, 46, -4, 32, 18)
+      ..cubicTo(18, 30, -18, 30, -32, 18)
+      ..cubicTo(-46, -4, -40, -39, 0, -39)
       ..close();
     canvas.drawPath(
       hoodPath,
       Paint()
         ..shader = const RadialGradient(
-          center: Alignment(-0.25, -0.35),
-          colors: <Color>[Color(0xFFFF6B7A), CafePalette.strawberryRed, CafePalette.strawberryRedDark],
-        ).createShader(const Rect.fromLTWH(-40, -36, 80, 66)),
+          center: Alignment(-0.28, -0.38),
+          radius: 0.92,
+          colors: <Color>[
+            Color(0xFFFF7A85),
+            CafePalette.strawberryRed,
+            CafePalette.strawberryRedDark,
+            Color(0xFFB91C1C),
+          ],
+          stops: <double>[0.0, 0.45, 0.80, 1.0],
+        ).createShader(const Rect.fromLTWH(-44, -40, 88, 72)),
     );
-    canvas.drawPath(hoodPath, stroke);
 
-    // 頭巾の黄色い種つぶつぶ
+    // 頭巾のツヤ反射ハイライト
+    canvas.drawOval(
+      const Rect.fromLTWH(-30, -28, 12, 18),
+      Paint()..color = Colors.white.withValues(alpha: 0.28),
+    );
+    canvas.drawOval(
+      const Rect.fromLTWH(20, -26, 9, 14),
+      Paint()..color = Colors.white.withValues(alpha: 0.18),
+    );
+
+    // 頭巾の黄色い種つぶつぶ（くぼみ付き）
+    final seedDimple = Paint()..color = const Color(0xFF991B1B).withValues(alpha: 0.45);
     final seedPaint = Paint()..color = const Color(0xFFFEF08A);
     const seedOffsets = <Offset>[
-      Offset(-26, -12),
-      Offset(-30, 2),
-      Offset(-22, 12),
-      Offset(26, -12),
-      Offset(30, 2),
-      Offset(22, 12),
-      Offset(-16, -24),
-      Offset(16, -24),
+      Offset(-29, -14),
+      Offset(-34, 0),
+      Offset(-27, 13),
+      Offset(29, -14),
+      Offset(34, 0),
+      Offset(27, 13),
+      Offset(-18, -28),
+      Offset(18, -28),
+      Offset(-3, -31),
     ];
     for (final s in seedOffsets) {
-      canvas.drawOval(
-        Rect.fromCenter(center: s, width: 3.0, height: 4.5),
-        seedPaint,
-      );
+      canvas.drawOval(Rect.fromCenter(center: s.translate(0, 0.8), width: 3.4, height: 4.8), seedDimple);
+      canvas.drawOval(Rect.fromCenter(center: s, width: 2.8, height: 4.2), seedPaint);
     }
+    canvas.drawPath(hoodPath, stroke);
 
-    // くり抜かれた可愛いお顔
-    final faceRect = const Rect.fromLTWH(-23, -15, 46, 36);
+    // くり抜かれた愛らしいお顔（柔らかな肌色グラデ）
+    const faceRect = Rect.fromLTWH(-25, -16, 50, 39);
     canvas.drawOval(
       faceRect,
       Paint()
         ..shader = const RadialGradient(
-          center: Alignment(-0.2, -0.3),
-          colors: <Color>[Color(0xFFFFF1E6), Color(0xFFFFDFC8)],
+          center: Alignment(-0.2, -0.35),
+          radius: 0.95,
+          colors: <Color>[Color(0xFFFFF5EC), Color(0xFFFFE5D2), Color(0xFFFCD6BE)],
         ).createShader(faceRect),
     );
-    canvas.drawOval(faceRect, CafeDrawHelpers.outlinePaint(width: 1.8));
+    canvas.drawOval(faceRect, CafeDrawHelpers.outlinePaint(width: 1.6));
 
-    // 額の緑のいちごヘタ前髪
+    // 額の立体いちごヘタ前髪
     final bangs = Path()
-      ..moveTo(-16, -11)
-      ..quadraticBezierTo(-8, -22, 0, -14)
-      ..quadraticBezierTo(8, -22, 16, -11)
-      ..quadraticBezierTo(6, -3, 0, -9)
-      ..quadraticBezierTo(-6, -3, -16, -11)
+      ..moveTo(-18, -11)
+      ..quadraticBezierTo(-10, -24, 0, -15)
+      ..quadraticBezierTo(10, -24, 18, -11)
+      ..quadraticBezierTo(8, -2, 0, -9)
+      ..quadraticBezierTo(-8, -2, -18, -11)
       ..close();
-    canvas.drawPath(bangs, Paint()..color = CafePalette.leafGreen);
-    canvas.drawPath(bangs, CafeDrawHelpers.outlinePaint(width: 1.5));
+    canvas.drawPath(
+      bangs,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[Color(0xFF86EFAC), CafePalette.leafGreen, Color(0xFF22C55E)],
+        ).createShader(const Rect.fromLTWH(-18, -24, 36, 22)),
+    );
+    canvas.drawPath(bangs, CafeDrawHelpers.outlinePaint(width: 1.4));
 
-    // 表情（idle / cooking / happy / mistake / fever）
+    // 表情（うるうる瞳・ぼかしほっぺ・笑顔）
     _drawKingFace(canvas, game.kingMood, game.elapsedTotal);
 
-    // 左上に輝く黄金王冠！
-    CafeDrawHelpers.drawCrown(canvas, const Offset(-19, -36), 30, tilt: -0.22);
+    // 左上に輝く宝石付き黄金王冠！
+    CafeDrawHelpers.drawCrown(canvas, const Offset(-21, -40), 34, tilt: -0.24);
 
-    // 右上にふわっとした白いコック帽！
-    CafeDrawHelpers.drawChefHat(canvas, const Offset(19, -37), 34, tilt: 0.20);
+    // 右上にふっくらひだ付き白いコック帽！
+    CafeDrawHelpers.drawChefHat(canvas, const Offset(21, -41), 38, tilt: 0.20);
 
-    // 両手（銀トレイに添える可愛い丸手）
-    final handLift = game.kingMood == KingMood.happy || game.kingMood == KingMood.fever ? -6.0 : 0.0;
-    for (final hx in <double>[-25.0, 25.0]) {
-      canvas.drawCircle(Offset(hx, 30 + handLift), 7.5, Paint()..color = const Color(0xFFFFE4D1));
-      canvas.drawCircle(Offset(hx, 30 + handLift), 7.5, CafeDrawHelpers.outlinePaint(width: 1.7));
+    // 両手（銀トレイのスイーツを優しく支える）
+    final handLift = game.kingMood == KingMood.happy || game.kingMood == KingMood.fever ? -5.0 : 0.0;
+    for (final hx in <double>[-27.0, 27.0]) {
+      // 白い袖口
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(hx * 0.96, 33 + handLift), width: 15, height: 12),
+        Paint()..color = Colors.white,
+      );
+      canvas.drawOval(
+        Rect.fromCenter(center: Offset(hx * 0.96, 33 + handLift), width: 15, height: 12),
+        CafeDrawHelpers.outlinePaint(width: 1.4),
+      );
+      // 丸い手
+      canvas.drawCircle(Offset(hx, 34 + handLift), 7.2, Paint()..color = const Color(0xFFFFE4D1));
+      canvas.drawCircle(Offset(hx, 34 + handLift), 7.2, CafeDrawHelpers.outlinePaint(width: 1.5));
     }
 
     canvas.restore();
 
     // 銀トレイ上のスイーツ描画
     if (game.phase == GamePhase.title) {
-      // タイトル画面では画面イメージのように豪華いちごパフェをディスプレイ！
       CafeDrawHelpers.drawFinishedSweet(
         canvas,
         SweetStyle.parfait,
         CafeLayout.trayCenter.translate(0, -14),
-        60.0,
+        62.0,
         isFeverSpecial: false,
       );
       CafeDrawHelpers.drawSparkle(
         canvas,
-        CafeLayout.trayCenter.translate(-32, -26),
-        7.0,
+        CafeLayout.trayCenter.translate(-34, -26),
+        7.5,
         rotation: game.elapsedTotal * 1.8,
+        glow: true,
       );
       CafeDrawHelpers.drawSparkle(
         canvas,
-        CafeLayout.trayCenter.translate(30, -16),
-        6.0,
+        CafeLayout.trayCenter.translate(32, -16),
+        6.5,
         rotation: -game.elapsedTotal * 1.8,
+        glow: true,
       );
     } else {
       final targetStyle = game.activeTargetCustomer?.recipe.style ?? SweetStyle.parfait;
@@ -838,88 +977,85 @@ abstract final class CafeCharactersPainter {
   }
 
   static void _drawKingFace(Canvas canvas, KingMood mood, double time) {
-    final eyePaint = Paint()..color = CafePalette.outlineBrown;
-    final stroke = CafeDrawHelpers.outlinePaint(width: 2.0);
+    final eyePaint = Paint()..color = CafeDrawHelpers.warmLine;
+    final stroke = CafeDrawHelpers.outlinePaint(width: 1.9);
 
-    // ピンクのほっぺ
+    // ふんわりエアブラシピンクほっぺ
     canvas.drawOval(
-      const Rect.fromLTWH(-18, 3, 9, 5.5),
-      Paint()..color = const Color(0xFFFDA4AF).withValues(alpha: 0.78),
+      const Rect.fromLTWH(-20, 3, 11, 7),
+      CafeDrawHelpers.softBlurPaint(const Color(0xFFFDA4AF).withValues(alpha: 0.78), 3.0),
     );
     canvas.drawOval(
-      const Rect.fromLTWH(9, 3, 9, 5.5),
-      Paint()..color = const Color(0xFFFDA4AF).withValues(alpha: 0.78),
+      const Rect.fromLTWH(9, 3, 11, 7),
+      CafeDrawHelpers.softBlurPaint(const Color(0xFFFDA4AF).withValues(alpha: 0.78), 3.0),
     );
 
     switch (mood) {
       case KingMood.happy:
-        for (final ex in <double>[-9.5, 9.5]) {
+        for (final ex in <double>[-10.0, 10.0]) {
           final arc = Path()
-            ..moveTo(ex - 4, 0)
-            ..quadraticBezierTo(ex, -6, ex + 4, 0);
+            ..moveTo(ex - 4.2, 0.5)
+            ..quadraticBezierTo(ex, -6, ex + 4.2, 0.5);
           canvas.drawPath(arc, stroke);
         }
-        // 満面の笑顔の口
         final openMouth = Path()
-          ..moveTo(-5.5, 5)
-          ..quadraticBezierTo(0, 15, 5.5, 5)
+          ..moveTo(-5.8, 5.5)
+          ..quadraticBezierTo(0, 16, 5.8, 5.5)
           ..close();
         canvas.drawPath(openMouth, Paint()..color = const Color(0xFFFB7185));
-        canvas.drawPath(openMouth, CafeDrawHelpers.outlinePaint(width: 1.5));
+        canvas.drawPath(openMouth, CafeDrawHelpers.outlinePaint(width: 1.4));
 
       case KingMood.fever:
-        for (final ex in <double>[-9.5, 9.5]) {
+        for (final ex in <double>[-10.0, 10.0]) {
           CafeDrawHelpers.drawStar5(
             canvas,
             Offset(ex, -1),
-            5.0,
+            5.5,
             fill: CafePalette.hudGold,
             rotation: time * 3.0,
           );
         }
         final openMouth = Path()
-          ..moveTo(-6, 5)
-          ..quadraticBezierTo(0, 16, 6, 5)
+          ..moveTo(-6.2, 5.5)
+          ..quadraticBezierTo(0, 17, 6.2, 5.5)
           ..close();
         canvas.drawPath(openMouth, Paint()..color = const Color(0xFFF43F5E));
-        canvas.drawPath(openMouth, CafeDrawHelpers.outlinePaint(width: 1.5));
+        canvas.drawPath(openMouth, CafeDrawHelpers.outlinePaint(width: 1.4));
 
       case KingMood.mistake:
-        // > < のびっくり目
-        canvas.drawLine(const Offset(-13, -4), const Offset(-7, -1), stroke);
-        canvas.drawLine(const Offset(-7, -1), const Offset(-13, 2), stroke);
-        canvas.drawLine(const Offset(13, -4), const Offset(7, -1), stroke);
-        canvas.drawLine(const Offset(7, -1), const Offset(13, 2), stroke);
-        // 焦り口
+        canvas.drawLine(const Offset(-14, -4), const Offset(-7.5, -1), stroke);
+        canvas.drawLine(const Offset(-7.5, -1), const Offset(-14, 2), stroke);
+        canvas.drawLine(const Offset(14, -4), const Offset(7.5, -1), stroke);
+        canvas.drawLine(const Offset(7.5, -1), const Offset(14, 2), stroke);
         canvas.drawOval(
-          const Rect.fromLTWH(-4, 6, 8, 6),
+          const Rect.fromLTWH(-4.2, 6, 8.4, 6.2),
           Paint()..color = const Color(0xFFFB7185),
         );
-        canvas.drawOval(const Rect.fromLTWH(-4, 6, 8, 6), CafeDrawHelpers.outlinePaint(width: 1.4));
-        // 青い汗
+        canvas.drawOval(const Rect.fromLTWH(-4.2, 6, 8.4, 6.2), CafeDrawHelpers.outlinePaint(width: 1.3));
         final sweat = Path()
-          ..moveTo(19, -8)
-          ..quadraticBezierTo(24, 0, 19, 3)
-          ..quadraticBezierTo(14, 0, 19, -8)
+          ..moveTo(20, -8)
+          ..quadraticBezierTo(25, 0, 20, 3)
+          ..quadraticBezierTo(15, 0, 20, -8)
           ..close();
         canvas.drawPath(sweat, Paint()..color = const Color(0xFF38BDF8));
-        canvas.drawPath(sweat, CafeDrawHelpers.outlinePaint(width: 1.1));
+        canvas.drawPath(sweat, CafeDrawHelpers.outlinePaint(width: 1.0));
 
       case KingMood.idle:
       case KingMood.cooking:
-        for (final ex in <double>[-9.5, 9.5]) {
+        for (final ex in <double>[-10.0, 10.0]) {
           canvas.drawOval(
-            Rect.fromCenter(center: Offset(ex, -1), width: 5.8, height: 6.8),
+            Rect.fromCenter(center: Offset(ex, -1), width: 6.4, height: 7.4),
             eyePaint,
           );
-          canvas.drawCircle(Offset(ex - 1.2, -2.5), 1.4, Paint()..color = Colors.white);
+          canvas.drawCircle(Offset(ex - 1.3, -2.7), 1.6, Paint()..color = Colors.white);
+          canvas.drawCircle(Offset(ex + 1.2, 0.8), 0.75, Paint()..color = Colors.white.withValues(alpha: 0.85));
         }
         final smile = Path()
-          ..moveTo(-4.8, 5.5)
-          ..quadraticBezierTo(0, 13.5, 4.8, 5.5)
+          ..moveTo(-5.0, 6)
+          ..quadraticBezierTo(0, 14.5, 5.0, 6)
           ..close();
         canvas.drawPath(smile, Paint()..color = const Color(0xFFFB7185));
-        canvas.drawPath(smile, CafeDrawHelpers.outlinePaint(width: 1.4));
+        canvas.drawPath(smile, CafeDrawHelpers.outlinePaint(width: 1.3));
     }
   }
 }

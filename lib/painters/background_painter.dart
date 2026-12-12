@@ -1,10 +1,33 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import '../models/game_models.dart';
 import 'draw_helpers.dart';
 
-/// パステルピンク＆クリームのスイーツカフェ内装＋厨房＋銀トレイ背景ペインター
+/// 画面イメージ準拠のパステル絵本調カフェ内装・一点透視厨房・立体銀トレイペインター
+/// 静的背景は ui.Picture にキャッシュし、60fps で極めて軽快に描画する
 abstract final class CafeBackgroundPainter {
+  static ui.Picture? _staticBgCache;
+
+  static ui.Picture _getStaticBackground() {
+    final existing = _staticBgCache;
+    if (existing != null) return existing;
+
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    _drawCafeBackWall(canvas);
+    _drawArchedWindowAndPlant(canvas);
+    _drawCakeShowcaseAndShelf(canvas);
+    _drawCustomerCounter(canvas);
+    _drawKitchenPerspectiveArea(canvas);
+    _drawFrontCounterAndTablecloth(canvas);
+    _drawSilverTrayBase(canvas);
+
+    final picture = recorder.endRecording();
+    _staticBgCache = picture;
+    return picture;
+  }
+
   static void paint(
     Canvas canvas, {
     required double time,
@@ -12,19 +35,16 @@ abstract final class CafeBackgroundPainter {
     required double smileTeaFlash,
     required double berryRushFlash,
   }) {
-    _drawCafeBackWall(canvas);
-    _drawArchedWindow(canvas);
-    _drawGarlandAndLights(canvas, time);
-    _drawCakeShowcase(canvas);
-    _drawCustomerCounter(canvas);
-    _drawKitchenBackCounter(canvas);
-    _drawFrontWorkCounterAndTray(canvas, time, isFever);
+    // キャッシュ済み静的カフェ＆厨房背景を一括描画
+    canvas.drawPicture(_getStaticBackground());
 
-    // FEVER 中の虹色シマーオーラ
+    // 動的要素: 揺れるペンダントライト・ガーランド・FEVERシマー・フラッシュ
+    _drawDynamicLightsAndGarland(canvas, time);
+
     if (isFever) {
-      final auraAlpha = 0.14 + 0.06 * math.sin(time * 8.0);
+      final auraAlpha = 0.13 + 0.06 * math.sin(time * 8.0);
       canvas.drawRect(
-        const Rect.fromLTWH(0, 92, CafeLayout.width, 355),
+        const Rect.fromLTWH(0, 88, CafeLayout.width, 358),
         Paint()
           ..shader = LinearGradient(
             begin: Alignment.topLeft,
@@ -35,69 +55,98 @@ abstract final class CafeBackgroundPainter {
               const Color(0xFF38BDF8).withValues(alpha: auraAlpha),
               const Color(0xFFC084FC).withValues(alpha: auraAlpha),
             ],
-          ).createShader(const Rect.fromLTWH(0, 92, CafeLayout.width, 355)),
+          ).createShader(const Rect.fromLTWH(0, 88, CafeLayout.width, 358)),
       );
+      CafeDrawHelpers.drawSparkle(canvas, const Offset(115, 405), 7.0, rotation: time * 2.2, glow: true);
+      CafeDrawHelpers.drawSparkle(canvas, const Offset(245, 405), 7.0, rotation: -time * 2.2, glow: true);
     }
 
-    // Smile Tea フラッシュ（やさしい水色光）
     if (smileTeaFlash > 0) {
       canvas.drawRect(
-        const Rect.fromLTWH(0, 95, CafeLayout.width, 190),
+        const Rect.fromLTWH(0, 92, CafeLayout.width, 190),
         Paint()..color = CafePalette.boosterBlue.withValues(alpha: smileTeaFlash * 0.22),
       );
     }
-
-    // Berry Rush フラッシュ（黄金スター輝き）
     if (berryRushFlash > 0) {
       canvas.drawRect(
-        const Rect.fromLTWH(0, 95, CafeLayout.width, 345),
-        Paint()..color = CafePalette.hudGoldLight.withValues(alpha: berryRushFlash * 0.28),
+        const Rect.fromLTWH(0, 92, CafeLayout.width, 350),
+        Paint()..color = CafePalette.hudGoldLight.withValues(alpha: berryRushFlash * 0.26),
       );
     }
   }
 
   static void _drawCafeBackWall(Canvas canvas) {
-    // クリーム壁紙
+    // 温かみのあるピーチクリーム壁紙
+    const wallRect = Rect.fromLTWH(0, 0, CafeLayout.width, 272);
     canvas.drawRect(
-      const Rect.fromLTWH(0, 0, CafeLayout.width, 280),
+      wallRect,
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: <Color>[Color(0xFFFFF5EE), CafePalette.pastelCream],
-        ).createShader(const Rect.fromLTWH(0, 0, CafeLayout.width, 280)),
+          colors: <Color>[Color(0xFFFFF6EB), Color(0xFFFFF0EC), Color(0xFFFCE8EC)],
+        ).createShader(wallRect),
     );
 
-    // やさしい縦ストライプ模様
-    final stripePaint = Paint()..color = const Color(0xFFFCE7F3).withValues(alpha: 0.65);
-    for (double x = 0; x < CafeLayout.width; x += 24) {
-      canvas.drawRect(Rect.fromLTWH(x, 0, 12, 210), stripePaint);
+    // 淡い縦ストライプ壁紙
+    final stripePaint = Paint()..color = const Color(0xFFFADCE4).withValues(alpha: 0.45);
+    for (double x = 0; x < CafeLayout.width; x += 22) {
+      canvas.drawRect(Rect.fromLTWH(x, 0, 10, 200), stripePaint);
     }
 
-    // ピンクの腰壁（y: 192..268）
+    // ピンク腰壁（y: 196..268）＋額縁風パネルモールディング
+    const wainscot = Rect.fromLTWH(0, 196, CafeLayout.width, 72);
     canvas.drawRect(
-      const Rect.fromLTWH(0, 192, CafeLayout.width, 78),
-      Paint()..color = CafePalette.pinkShelf,
+      wainscot,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[Color(0xFFFBD1DC), Color(0xFFF7B9CA)],
+        ).createShader(wainscot),
+    );
+    // 腰壁の上端モールディング帯
+    canvas.drawRect(
+      const Rect.fromLTWH(0, 194, CafeLayout.width, 6),
+      Paint()..color = const Color(0xFFFFF5F7),
     );
     canvas.drawLine(
-      const Offset(0, 192),
-      const Offset(CafeLayout.width, 192),
-      CafeDrawHelpers.outlinePaint(width: 1.5, color: CafePalette.strawberryRibbon.withValues(alpha: 0.6)),
+      const Offset(0, 194),
+      const Offset(CafeLayout.width, 194),
+      CafeDrawHelpers.outlinePaint(width: 1.2, color: const Color(0xFFD995A8)),
     );
+    canvas.drawLine(
+      const Offset(0, 200),
+      const Offset(CafeLayout.width, 200),
+      CafeDrawHelpers.outlinePaint(width: 1.1, color: const Color(0xFFD995A8)),
+    );
+
+    // 腰壁の装飾凹みパネル
+    for (double px = 48; px < 260; px += 52) {
+      final pRect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(px, 208, 42, 46),
+        const Radius.circular(4),
+      );
+      canvas.drawRRect(pRect, Paint()..color = const Color(0xFFF5AEC2).withValues(alpha: 0.45));
+      canvas.drawRRect(
+        pRect,
+        CafeDrawHelpers.outlinePaint(width: 1.0, color: Colors.white.withValues(alpha: 0.55)),
+      );
+    }
   }
 
-  static void _drawArchedWindow(Canvas canvas) {
-    final winRect = const Rect.fromLTWH(-18, 96, 78, 128);
+  static void _drawArchedWindowAndPlant(Canvas canvas) {
+    // 左のアーチ型格子窓（元画像のように縦長で明るい日差し）
+    const winRect = Rect.fromLTWH(-20, 94, 72, 134);
     final winPath = Path()
       ..addRRect(
         RRect.fromRectAndCorners(
           winRect,
-          topLeft: const Radius.circular(38),
-          topRight: const Radius.circular(38),
+          topLeft: const Radius.circular(36),
+          topRight: const Radius.circular(36),
         ),
       );
 
-    // 外の青空と木々
     canvas.save();
     canvas.clipPath(winPath);
     canvas.drawRect(
@@ -106,387 +155,580 @@ abstract final class CafeBackgroundPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: <Color>[Color(0xFFBAE6FD), Color(0xFFE0F2FE), Color(0xFFBBF7D0)],
+          colors: <Color>[Color(0xFFDBEAFE), Color(0xFFEFF6FF), Color(0xFFDCFCE7)],
         ).createShader(winRect),
     );
-    canvas.drawCircle(const Offset(18, 204), 26, Paint()..color = const Color(0xFF86EFAC));
-    canvas.drawCircle(const Offset(46, 208), 22, Paint()..color = const Color(0xFF4ADE80));
+    // 外の柔らかい陽光と新緑
+    canvas.drawCircle(
+      const Offset(30, 128),
+      26,
+      CafeDrawHelpers.softBlurPaint(const Color(0xFFFFFBEB).withValues(alpha: 0.8), 10),
+    );
+    canvas.drawCircle(const Offset(10, 208), 24, Paint()..color = const Color(0xFF9AE6B4));
+    canvas.drawCircle(const Offset(42, 212), 20, Paint()..color = const Color(0xFF68D391));
+    canvas.drawCircle(const Offset(28, 224), 18, Paint()..color = const Color(0xFFA7F3D0));
     canvas.restore();
 
-    // ピンク窓枠＆格子
-    final framePaint = CafeDrawHelpers.outlinePaint(width: 3.5, color: const Color(0xFFF4A8B8));
-    canvas.drawPath(winPath, framePaint);
-    canvas.drawLine(const Offset(22, 96), const Offset(22, 224), framePaint);
-    canvas.drawLine(const Offset(-18, 146), const Offset(60, 146), framePaint);
-    canvas.drawLine(const Offset(-18, 184), const Offset(60, 184), framePaint);
+    // パステルピンクの窓枠＆二重格子
+    final outerFrame = CafeDrawHelpers.outlinePaint(width: 4.4, color: const Color(0xFFF3B0C0));
+    final innerFrame = CafeDrawHelpers.outlinePaint(width: 1.3, color: CafeDrawHelpers.softLine);
+    canvas.drawPath(winPath, outerFrame);
+    canvas.drawPath(winPath, innerFrame);
+    canvas.drawLine(const Offset(18, 95), const Offset(18, 228), outerFrame);
+    canvas.drawLine(const Offset(18, 95), const Offset(18, 228), innerFrame);
+    canvas.drawLine(const Offset(-20, 144), const Offset(52, 144), outerFrame);
+    canvas.drawLine(const Offset(-20, 184), const Offset(52, 184), outerFrame);
 
-    // 観葉植物の鉢植え（左端）
+    // 窓枠下の棚
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(const Rect.fromLTWH(-6, 226, 62, 7), const Radius.circular(3)),
+      Paint()..color = const Color(0xFFFFF7ED),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(const Rect.fromLTWH(-6, 226, 62, 7), const Radius.circular(3)),
+      CafeDrawHelpers.outlinePaint(width: 1.2, color: CafeDrawHelpers.softLine),
+    );
+
+    // 左下の陶器鉢＋観葉植物（葉脈入り）
     final pot = Path()
-      ..moveTo(4, 240)
-      ..lineTo(26, 240)
-      ..lineTo(22, 258)
-      ..lineTo(8, 258)
+      ..moveTo(2, 240)
+      ..lineTo(28, 240)
+      ..lineTo(24, 260)
+      ..lineTo(6, 260)
       ..close();
-    canvas.drawPath(pot, Paint()..color = const Color(0xFFE7CFC0));
-    canvas.drawPath(pot, CafeDrawHelpers.outlinePaint(width: 1.5));
+    canvas.drawPath(
+      pot,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: <Color>[Color(0xFFF3E5D8), Color(0xFFD6B9A3)],
+        ).createShader(const Rect.fromLTWH(2, 240, 26, 20)),
+    );
+    canvas.drawPath(pot, CafeDrawHelpers.outlinePaint(width: 1.3));
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(const Rect.fromLTWH(0, 236, 30, 5), const Radius.circular(2)),
+      Paint()..color = const Color(0xFFF8EFE6),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(const Rect.fromLTWH(0, 236, 30, 5), const Radius.circular(2)),
+      CafeDrawHelpers.outlinePaint(width: 1.2),
+    );
 
-    final leafPaint = Paint()..color = const Color(0xFF6BBF7A);
-    for (final angle in <double>[-0.8, -0.35, 0.2, 0.75]) {
+    void drawPlantLeaf(Offset base, double angle, double len) {
       canvas.save();
-      canvas.translate(15, 238);
+      canvas.translate(base.dx, base.dy);
       canvas.rotate(angle);
-      canvas.drawOval(const Rect.fromLTWH(-4, -22, 8, 22), leafPaint);
-      canvas.drawOval(const Rect.fromLTWH(-4, -22, 8, 22), CafeDrawHelpers.outlinePaint(width: 1.2));
+      final lp = Path()
+        ..moveTo(0, 0)
+        ..cubicTo(-7, -len * 0.45, -5, -len * 0.9, 0, -len)
+        ..cubicTo(5, -len * 0.9, 7, -len * 0.45, 0, 0)
+        ..close();
+      canvas.drawPath(
+        lp,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.bottomCenter,
+            end: Alignment.topCenter,
+            colors: <Color>[Color(0xFF4F9D69), Color(0xFF81C784)],
+          ).createShader(Rect.fromLTWH(-7, -len, 14, len)),
+      );
+      canvas.drawPath(lp, CafeDrawHelpers.outlinePaint(width: 1.1));
+      canvas.drawLine(
+        Offset.zero,
+        Offset(0, -len * 0.85),
+        CafeDrawHelpers.outlinePaint(width: 0.8, color: const Color(0xFF2E6B42)),
+      );
       canvas.restore();
     }
+
+    drawPlantLeaf(const Offset(15, 237), -0.95, 22);
+    drawPlantLeaf(const Offset(15, 237), -0.45, 28);
+    drawPlantLeaf(const Offset(15, 237), 0.08, 30);
+    drawPlantLeaf(const Offset(15, 237), 0.58, 25);
+    drawPlantLeaf(const Offset(15, 237), 1.02, 19);
   }
 
-  static void _drawGarlandAndLights(Canvas canvas, double time) {
-    // 右奥の三角ガーランドフラッグ
-    final stringPath = Path()
-      ..moveTo(295, 86)
-      ..quadraticBezierTo(328, 108, 362, 114);
-    canvas.drawPath(stringPath, CafeDrawHelpers.outlinePaint(width: 1.2));
+  static void _drawCakeShowcaseAndShelf(Canvas canvas) {
+    final woodStroke = CafeDrawHelpers.outlinePaint(width: 1.2, color: const Color(0xFFA67C68));
 
-    const flagColors = <Color>[
-      Color(0xFFFDA4AF),
-      Color(0xFF99F6E4),
-      Color(0xFFFDE68A),
-      Color(0xFFF472B6),
-    ];
-    for (int i = 0; i < 4; i++) {
-      final fx = 302.0 + i * 15.0;
-      final fy = 91.0 + i * 6.0;
-      final tri = Path()
-        ..moveTo(fx, fy)
-        ..lineTo(fx + 12, fy + 4)
-        ..lineTo(fx + 3, fy + 16)
-        ..close();
-      canvas.drawPath(tri, Paint()..color = flagColors[i]);
-      canvas.drawPath(tri, CafeDrawHelpers.outlinePaint(width: 1.0));
-    }
-
-    // 2つのピンクペンダントライト
-    for (final lx in <double>[126.0, 234.0]) {
-      final sway = math.sin(time * 1.4 + lx) * 1.2;
-      canvas.drawLine(
-        Offset(lx, 85),
-        Offset(lx + sway, 107),
-        CafeDrawHelpers.outlinePaint(width: 1.6),
-      );
-      // やさしい光輪
-      canvas.drawCircle(
-        Offset(lx + sway, 116),
-        14,
-        Paint()
-          ..shader = RadialGradient(
-            colors: <Color>[
-              const Color(0xFFFEF08A).withValues(alpha: 0.55),
-              const Color(0xFFFEF08A).withValues(alpha: 0.0),
-            ],
-          ).createShader(Rect.fromCircle(center: Offset(lx + sway, 116), radius: 14)),
-      );
-      final shade = Path()
-        ..moveTo(lx + sway - 9, 115)
-        ..quadraticBezierTo(lx + sway, 102, lx + sway + 9, 115)
-        ..close();
-      canvas.drawPath(shade, Paint()..color = const Color(0xFFF9A8D4));
-      canvas.drawPath(shade, CafeDrawHelpers.outlinePaint(width: 1.4));
-    }
-  }
-
-  static void _drawCakeShowcase(Canvas canvas) {
-    // 右奥のスイーツショーケース＆食器棚
-    final shelfRect = const Rect.fromLTWH(256, 174, 104, 72);
-    canvas.drawRect(shelfRect, Paint()..color = const Color(0xFFE0F2FE).withValues(alpha: 0.72));
-    canvas.drawRect(shelfRect, CafeDrawHelpers.outlinePaint(width: 1.6, color: const Color(0xFFB58972)));
-
-    // ガラス棚板
-    canvas.drawLine(
-      const Offset(256, 206),
-      const Offset(360, 206),
-      CafeDrawHelpers.outlinePaint(width: 1.4, color: const Color(0xFFB58972)),
-    );
-
-    // 並ぶミニケーキたち
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(const Rect.fromLTWH(266, 192, 18, 12), const Radius.circular(3)),
-      Paint()..color = const Color(0xFFFFFBEB),
-    );
-    canvas.drawCircle(const Offset(275, 190), 3, Paint()..color = CafePalette.strawberryRed);
-
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(const Rect.fromLTWH(328, 190, 22, 14), const Radius.circular(3)),
-      Paint()..color = const Color(0xFFFDE68A),
-    );
-    canvas.drawCircle(const Offset(339, 188), 3.5, Paint()..color = CafePalette.strawberryRed);
-
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(const Rect.fromLTWH(332, 222, 22, 16), const Radius.circular(4)),
-      Paint()..color = Colors.white,
-    );
-    canvas.drawCircle(const Offset(343, 220), 4, Paint()..color = CafePalette.strawberryRed);
-
-    // ショーケース下のフリル台
+    // 上段の食器棚（y: 148..176）
     canvas.drawRect(
-      const Rect.fromLTWH(256, 240, 104, 24),
+      const Rect.fromLTWH(316, 168, 44, 6),
+      Paint()..color = const Color(0xFFEAD1B8),
+    );
+    canvas.drawRect(const Rect.fromLTWH(316, 168, 44, 6), woodStroke);
+    // 飾られた白い丸皿＆キャニスター
+    canvas.drawCircle(const Offset(334, 156), 11, Paint()..color = Colors.white);
+    canvas.drawCircle(const Offset(334, 156), 11, woodStroke);
+    canvas.drawCircle(const Offset(334, 156), 7.5, CafeDrawHelpers.outlinePaint(width: 0.7, color: const Color(0xFFCBD5E1)));
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(const Rect.fromLTWH(348, 152, 12, 16), const Radius.circular(3)),
+      Paint()..color = const Color(0xFFBAE6FD),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(const Rect.fromLTWH(348, 152, 12, 16), const Radius.circular(3)),
+      woodStroke,
+    );
+
+    // 立体ガラスケーキショーケース（y: 174..242）
+    final glassPath = Path()
+      ..moveTo(256, 182)
+      ..lineTo(266, 174)
+      ..lineTo(360, 174)
+      ..lineTo(360, 240)
+      ..lineTo(256, 240)
+      ..close();
+    canvas.drawPath(
+      glassPath,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[Color(0xD8E0F2FE), Color(0xB8F8FAFC), Color(0xCCE0F2FE)],
+        ).createShader(const Rect.fromLTWH(256, 174, 104, 66)),
+    );
+
+    // 中のガラス棚板
+    canvas.drawLine(
+      const Offset(258, 206),
+      const Offset(360, 206),
+      CafeDrawHelpers.outlinePaint(width: 1.5, color: const Color(0xFF94A3B8)),
+    );
+
+    // ショーケース内のミニスイーツ達
+    void drawMiniCake(Offset p, Color body, Color top) {
+      canvas.drawOval(Rect.fromCenter(center: p.translate(0, 6), width: 22, height: 6), Paint()..color = Colors.white);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromCenter(center: p, width: 17, height: 11), const Radius.circular(3)),
+        Paint()..color = body,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromCenter(center: p, width: 17, height: 11), const Radius.circular(3)),
+        CafeDrawHelpers.outlinePaint(width: 0.9),
+      );
+      canvas.drawCircle(p.translate(0, -6.5), 3.0, Paint()..color = top);
+    }
+
+    drawMiniCake(const Offset(338, 196), const Color(0xFF8D6E63), const Color(0xFFFEF08A));
+    drawMiniCake(const Offset(312, 197), const Color(0xFFFFFBEB), CafePalette.strawberryRed);
+    drawMiniCake(const Offset(342, 228), Colors.white, CafePalette.strawberryRed);
+    drawMiniCake(const Offset(314, 229), const Color(0xFFFDE68A), const Color(0xFFF472B6));
+
+    // 斜めのガラス白反射ライン
+    canvas.drawLine(
+      const Offset(268, 232),
+      const Offset(292, 180),
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.52)
+        ..strokeWidth = 5.0
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawLine(
+      const Offset(280, 232),
+      const Offset(300, 188),
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.32)
+        ..strokeWidth = 2.4
+        ..strokeCap = StrokeCap.round,
+    );
+
+    canvas.drawPath(glassPath, woodStroke);
+
+    // ショーケース下のピンクフリル台＆ストライプ
+    canvas.drawRect(
+      const Rect.fromLTWH(256, 240, 104, 26),
       Paint()..color = const Color(0xFFFBCFE8),
     );
-    canvas.drawRect(
-      const Rect.fromLTWH(256, 240, 104, 24),
-      CafeDrawHelpers.outlinePaint(width: 1.4, color: const Color(0xFFB58972)),
-    );
+    final stripe = Paint()..color = Colors.white.withValues(alpha: 0.45);
+    for (double sx = 262; sx < 360; sx += 12) {
+      canvas.drawRect(Rect.fromLTWH(sx, 246, 5, 20), stripe);
+    }
+    // フリルスカラップ縁
+    final frillPath = Path()..moveTo(256, 240);
+    for (double fx = 256; fx < 360; fx += 13) {
+      frillPath.quadraticBezierTo(fx + 6.5, 250, fx + 13, 240);
+    }
+    canvas.drawPath(frillPath, Paint()..color = const Color(0xFFFDF2F8));
+    canvas.drawPath(frillPath, CafeDrawHelpers.outlinePaint(width: 1.0, color: const Color(0xFFD995A8)));
+    canvas.drawRect(const Rect.fromLTWH(256, 240, 104, 26), woodStroke);
   }
 
   static void _drawCustomerCounter(Canvas canvas) {
-    // 動物お客さんの手前のサービスカウンター（y: 266..288）
-    final topSurface = const Rect.fromLTWH(0, 266, CafeLayout.width, 16);
+    // 動物お客さんの手前の立体カウンター（y: 264..286）
+    const topRect = Rect.fromLTWH(0, 264, CafeLayout.width, 17);
     canvas.drawRect(
-      topSurface,
+      topRect,
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: <Color>[Color(0xFFFEE2E2), Color(0xFFFBCFE8)],
-        ).createShader(topSurface),
+          colors: <Color>[Color(0xFFFFF5F7), Color(0xFFFCD9E2)],
+        ).createShader(topRect),
     );
-    canvas.drawLine(
-      const Offset(0, 266),
-      const Offset(CafeLayout.width, 266),
-      CafeDrawHelpers.outlinePaint(width: 1.8),
+    // カウンター手前の厚みエッジ
+    canvas.drawRect(
+      const Rect.fromLTWH(0, 281, CafeLayout.width, 6),
+      Paint()..color = const Color(0xFFEAA4B8),
     );
-    canvas.drawLine(
-      const Offset(0, 282),
-      const Offset(CafeLayout.width, 282),
-      CafeDrawHelpers.outlinePaint(width: 1.8),
-    );
+    canvas.drawLine(const Offset(0, 264), const Offset(CafeLayout.width, 264), CafeDrawHelpers.outlinePaint(width: 1.6));
+    canvas.drawLine(const Offset(0, 281), const Offset(CafeLayout.width, 281), CafeDrawHelpers.outlinePaint(width: 1.3));
+    canvas.drawLine(const Offset(0, 287), const Offset(CafeLayout.width, 287), CafeDrawHelpers.outlinePaint(width: 1.5));
 
-    // 各お客さん前の受け皿トレイ
+    // 各お客さん前の受け皿トレイ（少しパース台形）
     for (final cx in CafeLayout.customerCenterX) {
-      final miniTray = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(cx, 274), width: 52, height: 9),
-        const Radius.circular(3),
-      );
-      canvas.drawRRect(miniTray, Paint()..color = const Color(0xFFFFF7ED));
-      canvas.drawRRect(miniTray, CafeDrawHelpers.outlinePaint(width: 1.2));
+      final tray = Path()
+        ..moveTo(cx - 24, 268)
+        ..lineTo(cx + 24, 268)
+        ..lineTo(cx + 28, 277)
+        ..lineTo(cx - 28, 277)
+        ..close();
+      canvas.drawPath(tray, Paint()..color = const Color(0xFFFFFBF2));
+      canvas.drawPath(tray, CafeDrawHelpers.outlinePaint(width: 1.1, color: CafeDrawHelpers.softLine));
     }
   }
 
-  static void _drawKitchenBackCounter(Canvas canvas) {
-    // 厨房の背面エリア（y: 282..374）
+  static void _drawKitchenPerspectiveArea(Canvas canvas) {
+    // 厨房の床・背面（y: 287..375）
     canvas.drawRect(
-      const Rect.fromLTWH(0, 282, CafeLayout.width, 92),
-      Paint()..color = const Color(0xFFFDF2F8),
-    );
-
-    // 背面キッチン天板
-    canvas.drawRect(
-      const Rect.fromLTWH(0, 298, CafeLayout.width, 32),
-      Paint()..color = const Color(0xFFFFF7ED),
-    );
-    canvas.drawLine(
-      const Offset(0, 298),
-      const Offset(CafeLayout.width, 298),
-      CafeDrawHelpers.outlinePaint(width: 1.4, color: const Color(0xFFB58972)),
-    );
-
-    // ピンクのキッチン引き出しキャビネット
-    canvas.drawRect(
-      const Rect.fromLTWH(0, 330, CafeLayout.width, 46),
-      Paint()..color = const Color(0xFFF9B8C9),
-    );
-    canvas.drawLine(
-      const Offset(0, 330),
-      const Offset(CafeLayout.width, 330),
-      CafeDrawHelpers.outlinePaint(width: 1.6),
-    );
-
-    // 引き出しディテール（左・右）
-    for (final rect in <Rect>[
-      const Rect.fromLTWH(56, 336, 68, 16),
-      const Rect.fromLTWH(56, 355, 68, 16),
-      const Rect.fromLTWH(296, 336, 56, 16),
-      const Rect.fromLTWH(296, 355, 56, 16),
-    ]) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(3)),
-        Paint()..color = const Color(0xFFFCA5BC),
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(3)),
-        CafeDrawHelpers.outlinePaint(width: 1.2),
-      );
-      // 取っ手
-      canvas.drawLine(
-        Offset(rect.center.dx - 8, rect.center.dy),
-        Offset(rect.center.dx + 8, rect.center.dy),
-        CafeDrawHelpers.outlinePaint(width: 1.8),
-      );
-    }
-
-    // 右奥のオーブン（シルバー）
-    final ovenRect = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(224, 334, 66, 38),
-      const Radius.circular(4),
-    );
-    canvas.drawRRect(ovenRect, Paint()..color = const Color(0xFFE2E8F0));
-    canvas.drawRRect(ovenRect, CafeDrawHelpers.outlinePaint(width: 1.5));
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(const Rect.fromLTWH(234, 344, 46, 22), const Radius.circular(3)),
-      Paint()..color = const Color(0xFF475569),
-    );
-
-    // 左のキャニスター瓶2つ（黄・ピンク）
-    void drawJar(double x, double y, double h, Color fill) {
-      final r = RRect.fromRectAndRadius(Rect.fromLTWH(x, y, 18, h), const Radius.circular(5));
-      canvas.drawRRect(r, Paint()..color = fill);
-      canvas.drawRRect(r, CafeDrawHelpers.outlinePaint(width: 1.2));
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(x + 2, y - 4, 14, 5), const Radius.circular(2)),
-        Paint()..color = const Color(0xFFCBD5E1),
-      );
-    }
-
-    drawJar(6, 290, 26, const Color(0xFFFEF08A));
-    drawJar(28, 298, 22, const Color(0xFFFDA4AF));
-
-    // まな板
-    final board = Path()
-      ..moveTo(72, 304)
-      ..lineTo(126, 304)
-      ..lineTo(122, 322)
-      ..lineTo(66, 322)
-      ..close();
-    canvas.drawPath(board, Paint()..color = const Color(0xFFE6C29F));
-    canvas.drawPath(board, CafeDrawHelpers.outlinePaint(width: 1.3));
-
-    // 右のボウル＆泡立て器
-    final bowl = Path()
-      ..moveTo(316, 304)
-      ..quadraticBezierTo(318, 324, 335, 324)
-      ..quadraticBezierTo(352, 324, 354, 304)
-      ..close();
-    canvas.drawPath(bowl, Paint()..color = const Color(0xFFCBD5E1));
-    canvas.drawPath(bowl, CafeDrawHelpers.outlinePaint(width: 1.3));
-    canvas.drawLine(
-      const Offset(338, 308),
-      const Offset(348, 290),
-      CafeDrawHelpers.outlinePaint(width: 1.8),
-    );
-  }
-
-  static void _drawFrontWorkCounterAndTray(
-    Canvas canvas,
-    double time,
-    bool isFever,
-  ) {
-    // 手前盛り付け作業台（y: 374..446）
-    canvas.drawRect(
-      const Rect.fromLTWH(0, 374, CafeLayout.width, 72),
+      const Rect.fromLTWH(0, 287, CafeLayout.width, 88),
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: <Color>[Color(0xFFFFFBEB), Color(0xFFFEF3C7)],
-        ).createShader(const Rect.fromLTWH(0, 374, CafeLayout.width, 72)),
+          colors: <Color>[Color(0xFFFFF8F2), Color(0xFFFDE8EF)],
+        ).createShader(const Rect.fromLTWH(0, 287, CafeLayout.width, 88)),
     );
 
-    // 左右のピンク水玉＆いちご柄テーブルクロス
-    void drawTableCloth(Path path, Rect bounds) {
+    // 背面キッチン天板（クリーム色）
+    canvas.drawRect(
+      const Rect.fromLTWH(0, 302, CafeLayout.width, 30),
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[Color(0xFFFFFBF4), Color(0xFFF6E7D8)],
+        ).createShader(const Rect.fromLTWH(0, 302, CafeLayout.width, 30)),
+    );
+    canvas.drawLine(
+      const Offset(0, 302),
+      const Offset(CafeLayout.width, 302),
+      CafeDrawHelpers.outlinePaint(width: 1.2, color: const Color(0xFFB58972)),
+    );
+
+    // 左端の斜めパース・ステンレスシンク（元画像左側の特徴！）
+    final sinkCounter = Path()
+      ..moveTo(0, 302)
+      ..lineTo(54, 302)
+      ..lineTo(24, 375)
+      ..lineTo(0, 375)
+      ..close();
+    canvas.drawPath(sinkCounter, Paint()..color = const Color(0xFFFFF5EB));
+    canvas.drawPath(sinkCounter, CafeDrawHelpers.outlinePaint(width: 1.3));
+
+    final sinkBasin = Path()
+      ..moveTo(0, 326)
+      ..lineTo(34, 326)
+      ..lineTo(14, 366)
+      ..lineTo(0, 366)
+      ..close();
+    canvas.drawPath(
+      sinkBasin,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[Color(0xFF94A3B8), Color(0xFFCBD5E1), Color(0xFF64748B)],
+        ).createShader(const Rect.fromLTWH(0, 326, 34, 40)),
+    );
+    canvas.drawPath(sinkBasin, CafeDrawHelpers.outlinePaint(width: 1.2));
+
+    // ピンクのキッチンキャビネット本体（y: 332..375）
+    canvas.drawRect(
+      const Rect.fromLTWH(46, 332, CafeLayout.width - 46, 43),
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[Color(0xFFF9B8C9), Color(0xFFF29AB3)],
+        ).createShader(const Rect.fromLTWH(46, 332, CafeLayout.width - 46, 43)),
+    );
+    canvas.drawLine(const Offset(46, 332), const Offset(CafeLayout.width, 332), CafeDrawHelpers.outlinePaint(width: 1.5));
+
+    // 立体パネル引き出し（左・右）
+    void drawDrawer(Rect r) {
+      final rr = RRect.fromRectAndRadius(r, const Radius.circular(3));
+      canvas.drawRRect(rr, Paint()..color = const Color(0xFFFAC2D1));
+      canvas.drawRRect(rr, CafeDrawHelpers.outlinePaint(width: 1.1));
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(r.deflate(2), const Radius.circular(2)),
+        CafeDrawHelpers.outlinePaint(width: 0.7, color: Colors.white.withValues(alpha: 0.55)),
+      );
+      // シルバー取っ手
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(center: r.center, width: 18, height: 3.5),
+          const Radius.circular(2),
+        ),
+        Paint()..color = const Color(0xFFE2E8F0),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(center: r.center, width: 18, height: 3.5),
+          const Radius.circular(2),
+        ),
+        CafeDrawHelpers.outlinePaint(width: 0.9),
+      );
+    }
+
+    drawDrawer(const Rect.fromLTWH(56, 336, 68, 16));
+    drawDrawer(const Rect.fromLTWH(56, 355, 68, 16));
+    drawDrawer(const Rect.fromLTWH(300, 336, 54, 16));
+    drawDrawer(const Rect.fromLTWH(300, 355, 54, 16));
+
+    // 右奥の本格ステンレスコンロ＆オーブン（元画像のディテール再現）
+    final stoveTop = Path()
+      ..moveTo(222, 312)
+      ..lineTo(294, 312)
+      ..lineTo(298, 332)
+      ..lineTo(218, 332)
+      ..close();
+    canvas.drawPath(stoveTop, Paint()..color = const Color(0xFF334155));
+    canvas.drawPath(stoveTop, CafeDrawHelpers.outlinePaint(width: 1.2));
+    // コンロ五徳（2口）
+    canvas.drawOval(const Rect.fromLTWH(232, 316, 22, 10), CafeDrawHelpers.outlinePaint(width: 1.2, color: const Color(0xFF94A3B8)));
+    canvas.drawOval(const Rect.fromLTWH(262, 316, 22, 10), CafeDrawHelpers.outlinePaint(width: 1.2, color: const Color(0xFF94A3B8)));
+
+    final ovenBody = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(218, 332, 80, 42),
+      const Radius.circular(3),
+    );
+    canvas.drawRRect(
+      ovenBody,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[Color(0xFFF1F5F9), Color(0xFFCBD5E1), Color(0xFF94A3B8)],
+        ).createShader(ovenBody.outerRect),
+    );
+    canvas.drawRRect(ovenBody, CafeDrawHelpers.outlinePaint(width: 1.3));
+    // つまみ4つ
+    for (int k = 0; k < 4; k++) {
+      canvas.drawCircle(Offset(230.0 + k * 18.0, 338), 2.5, Paint()..color = const Color(0xFF475569));
+    }
+    // オーブン扉ガラス＆取っ手
+    final doorGlass = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(228, 345, 60, 24),
+      const Radius.circular(3),
+    );
+    canvas.drawRRect(doorGlass, Paint()..color = const Color(0xFF334155));
+    canvas.drawLine(
+      const Offset(234, 364),
+      const Offset(250, 349),
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.25)
+        ..strokeWidth = 3.0,
+    );
+    canvas.drawRRect(doorGlass, CafeDrawHelpers.outlinePaint(width: 1.1));
+    // シルバー取っ手バー
+    canvas.drawLine(
+      const Offset(232, 343),
+      const Offset(284, 343),
+      Paint()
+        ..color = Colors.white
+        ..strokeWidth = 2.4
+        ..strokeCap = StrokeCap.round,
+    );
+
+    // 左のガラスキャニスター瓶2つ（黄・ピンク）
+    void drawJar(double x, double y, double w, double h, Color content) {
+      final rr = RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, h), const Radius.circular(5));
+      canvas.drawRRect(rr, Paint()..color = const Color(0xFFE0F2FE).withValues(alpha: 0.75));
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(x + 2, y + h * 0.35, w - 4, h * 0.60), const Radius.circular(3)),
+        Paint()..color = content,
+      );
+      canvas.drawRRect(rr, CafeDrawHelpers.outlinePaint(width: 1.1));
+      // 蓋
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(x + 2, y - 4, w - 4, 5), const Radius.circular(2)),
+        Paint()..color = const Color(0xFFE2E8F0),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(x + 2, y - 4, w - 4, 5), const Radius.circular(2)),
+        CafeDrawHelpers.outlinePaint(width: 1.0),
+      );
+    }
+
+    drawJar(4, 290, 19, 28, const Color(0xFFFEF08A));
+    drawJar(26, 298, 18, 23, const Color(0xFFFDA4AF));
+
+    // 立体木製まな板
+    final board = Path()
+      ..moveTo(72, 306)
+      ..lineTo(128, 306)
+      ..lineTo(123, 323)
+      ..lineTo(66, 323)
+      ..close();
+    canvas.drawPath(
+      board,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: <Color>[Color(0xFFF3D5B5), Color(0xFFD9A97E)],
+        ).createShader(const Rect.fromLTWH(66, 306, 62, 18)),
+    );
+    canvas.drawPath(board, CafeDrawHelpers.outlinePaint(width: 1.2));
+
+    // 右のステンレスボウル＆泡立て器
+    final bowl = Path()
+      ..moveTo(316, 305)
+      ..quadraticBezierTo(318, 326, 336, 326)
+      ..quadraticBezierTo(354, 326, 356, 305)
+      ..close();
+    canvas.drawPath(
+      bowl,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[Colors.white, Color(0xFFCBD5E1), Color(0xFF94A3B8)],
+        ).createShader(const Rect.fromLTWH(316, 305, 40, 22)),
+    );
+    canvas.drawPath(bowl, CafeDrawHelpers.outlinePaint(width: 1.2));
+    canvas.drawLine(
+      const Offset(338, 309),
+      const Offset(350, 290),
+      CafeDrawHelpers.outlinePaint(width: 2.0),
+    );
+  }
+
+  static void _drawFrontCounterAndTablecloth(Canvas canvas) {
+    // 手前盛り付けカウンター（y: 374..436）
+    const counterRect = Rect.fromLTWH(0, 374, CafeLayout.width, 62);
+    canvas.drawRect(
+      counterRect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[Color(0xFFFFFDF7), Color(0xFFFEF3DC), Color(0xFFFCE7C3)],
+        ).createShader(counterRect),
+    );
+
+    // 左右の遠近パース付きピンク水玉＆苺柄テーブルクロス
+    void drawCloth(Path path, Rect bounds, bool isLeft) {
       canvas.save();
       canvas.clipPath(path);
-      canvas.drawRect(bounds, Paint()..color = const Color(0xFFFBCFE8));
-      // 白水玉
+      canvas.drawRect(
+        bounds,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[Color(0xFFFDCFE0), Color(0xFFFAB9CE)],
+          ).createShader(bounds),
+      );
+      // 遠近感ある白水玉
       final dotPaint = Paint()..color = Colors.white.withValues(alpha: 0.72);
-      for (double y = bounds.top + 8; y < bounds.bottom; y += 16) {
+      for (int row = 0; row < 4; row++) {
+        final y = bounds.top + 8 + row * 13.5;
+        final radius = 2.0 + row * 0.45;
         for (double x = bounds.left + 8; x < bounds.right; x += 18) {
-          canvas.drawCircle(Offset(x + ((y.toInt() % 32 == 0) ? 6 : 0), y), 2.5, dotPaint);
+          final shift = row.isOdd ? 8.0 : 0.0;
+          canvas.drawCircle(Offset(x + shift, y), radius, dotPaint);
         }
       }
-      // 縁の小いちご柄
-      for (double x = bounds.left + 16; x < bounds.right - 8; x += 28) {
-        CafeDrawHelpers.drawStrawberry(canvas, Offset(x, bounds.bottom - 10), 12);
+      // 手前縁の白いレース波＆並んだ苺柄
+      canvas.drawRect(
+        Rect.fromLTWH(bounds.left, bounds.bottom - 14, bounds.width, 14),
+        Paint()..color = Colors.white.withValues(alpha: 0.25),
+      );
+      for (double x = bounds.left + 15; x < bounds.right - 6; x += 26) {
+        CafeDrawHelpers.drawStrawberry(
+          canvas,
+          Offset(x, bounds.bottom - 9),
+          13.5,
+          tilt: isLeft ? -0.15 : 0.15,
+          detailed: false,
+        );
       }
       canvas.restore();
-      canvas.drawPath(path, CafeDrawHelpers.outlinePaint(width: 1.5, color: CafePalette.strawberryRibbon));
+      canvas.drawPath(
+        path,
+        CafeDrawHelpers.outlinePaint(width: 1.4, color: const Color(0xFFD9849E)),
+      );
     }
 
     final leftCloth = Path()
       ..moveTo(0, 374)
       ..lineTo(116, 374)
-      ..lineTo(94, 434)
+      ..lineTo(92, 434)
       ..lineTo(0, 434)
       ..close();
-    drawTableCloth(leftCloth, const Rect.fromLTWH(0, 374, 118, 60));
+    drawCloth(leftCloth, const Rect.fromLTWH(0, 374, 118, 60), true);
 
     final rightCloth = Path()
       ..moveTo(244, 374)
       ..lineTo(CafeLayout.width, 374)
       ..lineTo(CafeLayout.width, 434)
-      ..lineTo(266, 434)
+      ..lineTo(268, 434)
       ..close();
-    drawTableCloth(rightCloth, const Rect.fromLTWH(242, 374, 118, 60));
+    drawCloth(rightCloth, const Rect.fromLTWH(242, 374, 118, 60), false);
 
-    // カウンター手前縁（木目＆ピンクライン）
+    // カウンター手前の立体ピンク縁
     canvas.drawRect(
-      const Rect.fromLTWH(0, 434, CafeLayout.width, 14),
+      const Rect.fromLTWH(0, 434, CafeLayout.width, 12),
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: <Color>[Color(0xFFF4A8B8), Color(0xFFD97B90)],
-        ).createShader(const Rect.fromLTWH(0, 434, CafeLayout.width, 14)),
+          colors: <Color>[Color(0xFFF6B2C3), Color(0xFFE58AA4)],
+        ).createShader(const Rect.fromLTWH(0, 434, CafeLayout.width, 12)),
     );
-    canvas.drawLine(
-      const Offset(0, 374),
-      const Offset(CafeLayout.width, 374),
-      CafeDrawHelpers.outlinePaint(width: 1.8),
-    );
-    canvas.drawLine(
-      const Offset(0, 434),
-      const Offset(CafeLayout.width, 434),
-      CafeDrawHelpers.outlinePaint(width: 1.8),
-    );
+    canvas.drawLine(const Offset(0, 374), const Offset(CafeLayout.width, 374), CafeDrawHelpers.outlinePaint(width: 1.6));
+    canvas.drawLine(const Offset(0, 434), const Offset(CafeLayout.width, 434), CafeDrawHelpers.outlinePaint(width: 1.6));
 
-    // 食材ボタン背後の温かみ木製ボード（y: 446..536）
+    // 4食材カード背後の温かみ木目ボード（y: 446..536）
+    const woodRect = Rect.fromLTWH(0, 446, CafeLayout.width, 90);
     canvas.drawRect(
-      const Rect.fromLTWH(0, 446, CafeLayout.width, 92),
+      woodRect,
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: <Color>[Color(0xFFF8D7B8), Color(0xFFE6B58B)],
-        ).createShader(const Rect.fromLTWH(0, 446, CafeLayout.width, 92)),
+          colors: <Color>[Color(0xFFF9DEC3), Color(0xFFEDC29B), Color(0xFFDFA97E)],
+        ).createShader(woodRect),
     );
-
-    // 中央の銀トレイ（立体台形＋光沢グラデ）
-    _drawSilverTray(canvas, time, isFever);
+    // 木目ライン
+    final grain = Paint()..color = const Color(0xFFB57C52).withValues(alpha: 0.16);
+    for (double y = 456; y < 534; y += 14) {
+      canvas.drawRect(Rect.fromLTWH(0, y, CafeLayout.width, 1.5), grain);
+    }
   }
 
-  static void _drawSilverTray(Canvas canvas, double time, bool isFever) {
-    // 影
+  static void _drawSilverTrayBase(Canvas canvas) {
+    // 柔らかい落ち影
     final shadowPath = Path()
-      ..moveTo(124, 384)
-      ..lineTo(236, 384)
-      ..lineTo(254, 428)
-      ..lineTo(106, 428)
+      ..moveTo(123, 386)
+      ..lineTo(237, 386)
+      ..lineTo(255, 429)
+      ..lineTo(105, 429)
       ..close();
     canvas.drawPath(
-      shadowPath.shift(const Offset(0, 4)),
-      Paint()..color = CafePalette.outlineBrown.withValues(alpha: 0.22),
+      shadowPath,
+      CafeDrawHelpers.softBlurPaint(CafePalette.outlineBrown.withValues(alpha: 0.24), 4.0),
     );
 
-    // トレイ外枠
+    // 立体銀トレイ外リム
     final outer = Path()
-      ..moveTo(128, 380)
-      ..lineTo(232, 380)
-      ..quadraticBezierTo(238, 380, 240, 386)
-      ..lineTo(250, 418)
-      ..quadraticBezierTo(252, 424, 244, 424)
-      ..lineTo(116, 424)
-      ..quadraticBezierTo(108, 424, 110, 418)
-      ..lineTo(120, 386)
-      ..quadraticBezierTo(122, 380, 128, 380)
+      ..moveTo(128, 379)
+      ..lineTo(232, 379)
+      ..quadraticBezierTo(239, 379, 241, 386)
+      ..lineTo(252, 419)
+      ..quadraticBezierTo(254, 426, 245, 426)
+      ..lineTo(115, 426)
+      ..quadraticBezierTo(106, 426, 108, 419)
+      ..lineTo(119, 386)
+      ..quadraticBezierTo(121, 379, 128, 379)
       ..close();
 
     canvas.drawPath(
@@ -495,23 +737,18 @@ abstract final class CafeBackgroundPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: <Color>[Color(0xFFF8FAFC), Color(0xFFCBD5E1), Color(0xFF94A3B8)],
-        ).createShader(const Rect.fromLTWH(108, 380, 144, 46)),
+          colors: <Color>[Colors.white, Color(0xFFE2E8F0), Color(0xFF94A3B8), Color(0xFFCBD5E1)],
+          stops: <double>[0.0, 0.35, 0.78, 1.0],
+        ).createShader(const Rect.fromLTWH(106, 379, 148, 48)),
     );
-    canvas.drawPath(
-      outer,
-      CafeDrawHelpers.outlinePaint(
-        width: isFever ? 2.4 : 1.8,
-        color: isFever ? CafePalette.hudGold : const Color(0xFF475569),
-      ),
-    );
+    canvas.drawPath(outer, CafeDrawHelpers.outlinePaint(width: 1.7, color: const Color(0xFF475569)));
 
-    // トレイ内側凹み
+    // トレイ内側凹み面
     final inner = Path()
-      ..moveTo(132, 385)
-      ..lineTo(228, 385)
-      ..lineTo(240, 417)
-      ..lineTo(120, 417)
+      ..moveTo(132, 384)
+      ..lineTo(228, 384)
+      ..lineTo(241, 418)
+      ..lineTo(119, 418)
       ..close();
     canvas.drawPath(
       inner,
@@ -519,28 +756,90 @@ abstract final class CafeBackgroundPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: <Color>[Color(0xFFE2E8F0), Color(0xFFF8FAFC), Color(0xFFCBD5E1)],
-        ).createShader(const Rect.fromLTWH(120, 385, 120, 32)),
+          colors: <Color>[Color(0xFFCBD5E1), Color(0xFFF8FAFC), Color(0xFFE2E8F0), Color(0xFFCBD5E1)],
+        ).createShader(const Rect.fromLTWH(119, 384, 122, 35)),
     );
-    canvas.drawPath(
-      inner,
-      CafeDrawHelpers.outlinePaint(width: 1.0, color: const Color(0xFF94A3B8)),
-    );
+    canvas.drawPath(inner, CafeDrawHelpers.outlinePaint(width: 1.0, color: const Color(0xFF94A3B8)));
 
-    // 光沢斜めライン
+    // 鏡面ステンレス斜め光沢ハイライト
     canvas.drawLine(
-      const Offset(138, 412),
-      const Offset(154, 389),
+      const Offset(136, 413),
+      const Offset(154, 388),
       Paint()
-        ..color = Colors.white.withValues(alpha: 0.7)
-        ..strokeWidth = 3.0
+        ..color = Colors.white.withValues(alpha: 0.78)
+        ..strokeWidth = 4.2
         ..strokeCap = StrokeCap.round,
     );
+    canvas.drawLine(
+      const Offset(148, 413),
+      const Offset(162, 392),
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.45)
+        ..strokeWidth = 2.0
+        ..strokeCap = StrokeCap.round,
+    );
+  }
 
-    // FEVER中はトレイ周りにキラキラ
-    if (isFever) {
-      CafeDrawHelpers.drawSparkle(canvas, const Offset(118, 404), 6.5, rotation: time * 2);
-      CafeDrawHelpers.drawSparkle(canvas, const Offset(242, 404), 6.5, rotation: -time * 2);
+  static void _drawDynamicLightsAndGarland(Canvas canvas, double time) {
+    // 右上のふんわりパステル3色三角ガーランド
+    final stringPath = Path()
+      ..moveTo(286, 82)
+      ..quadraticBezierTo(324, 108, 362, 114);
+    canvas.drawPath(stringPath, CafeDrawHelpers.outlinePaint(width: 1.1, color: CafeDrawHelpers.softLine));
+
+    const flagColors = <Color>[
+      Color(0xFF99F6E4),
+      Color(0xFFFDE68A),
+      Color(0xFFFDA4AF),
+      Color(0xFFBAE6FD),
+    ];
+    for (int i = 0; i < 4; i++) {
+      final fx = 294.0 + i * 16.0;
+      final fy = 87.0 + i * 6.5;
+      final tri = Path()
+        ..moveTo(fx, fy)
+        ..lineTo(fx + 13, fy + 4.5)
+        ..lineTo(fx + 3, fy + 16.5)
+        ..close();
+      canvas.drawPath(tri, Paint()..color = flagColors[i]);
+      canvas.drawPath(tri, CafeDrawHelpers.outlinePaint(width: 0.9, color: CafeDrawHelpers.softLine));
+    }
+
+    // 天井のピンクペンダントライト2つ（温かみ電球ぼかし発光）
+    for (final lx in <double>[126.0, 234.0]) {
+      final sway = math.sin(time * 1.3 + lx) * 1.0;
+      canvas.drawLine(
+        Offset(lx, 84),
+        Offset(lx + sway, 106),
+        CafeDrawHelpers.outlinePaint(width: 1.4, color: CafeDrawHelpers.softLine),
+      );
+      // 温かい電球グロー
+      canvas.drawCircle(
+        Offset(lx + sway, 117),
+        15,
+        CafeDrawHelpers.softBlurPaint(const Color(0xFFFEF08A).withValues(alpha: 0.52), 7.0),
+      );
+      // 電球本体
+      canvas.drawCircle(
+        Offset(lx + sway, 116),
+        3.6,
+        Paint()..color = const Color(0xFFFFFDE7),
+      );
+      // シェード
+      final shade = Path()
+        ..moveTo(lx + sway - 9.5, 115)
+        ..quadraticBezierTo(lx + sway, 101, lx + sway + 9.5, 115)
+        ..close();
+      canvas.drawPath(
+        shade,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[Color(0xFFFBCFE8), Color(0xFFF48FB1)],
+          ).createShader(Rect.fromCenter(center: Offset(lx + sway, 109), width: 20, height: 14)),
+      );
+      canvas.drawPath(shade, CafeDrawHelpers.outlinePaint(width: 1.2));
     }
   }
 }
