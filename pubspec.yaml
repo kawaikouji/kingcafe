@@ -40,9 +40,12 @@ dependencies:
   web: ^1.1.2
   url_launcher: ^6.3.3
   package_info_plus: ^10.2.2
+  google_mobile_ads: ^7.0.0
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
 
   # The "flutter_lints" package below contains a set of recommended lints to

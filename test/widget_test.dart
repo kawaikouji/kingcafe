@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:kingcafe/ads/cafe_ad_manager.dart';
 import 'package:kingcafe/audio/sound_engine.dart';
 import 'package:kingcafe/game/cafe_game_controller.dart';
 import 'package:kingcafe/main.dart';
@@ -29,6 +30,30 @@ class _SilentSoundEngine extends SoundEngine {
 
   @override
   void dispose() {}
+}
+
+class _FakeAdManager extends CafeAdManager {
+  _FakeAdManager() : super(enabledOverride: false);
+
+  bool rewardAvailable = true;
+  int interstitialCalls = 0;
+  int rewardCalls = 0;
+
+  @override
+  bool get isRewardedReady => rewardAvailable;
+
+  @override
+  void maybeShowInterstitialOnTransition({required VoidCallback onCompleted}) {
+    interstitialCalls++;
+    onCompleted();
+  }
+
+  @override
+  Future<bool> showRewardedAd({required VoidCallback onRewarded}) async {
+    rewardCalls++;
+    onRewarded();
+    return true;
+  }
 }
 
 void main() {
@@ -429,6 +454,41 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pump(const Duration(milliseconds: 50));
     expect(controller.phase, GamePhase.title);
+
+    controller.dispose();
+  });
+
+  test('リワード広告で復活コンティニュー・コイン獲得、次ステージ時にインタースティシャル制御が動作する', () async {
+    final ads = _FakeAdManager();
+    final controller = CafeGameController(
+      sound: _SilentSoundEngine(),
+      ads: ads,
+    );
+
+    // 1. ショップでのリワードコイン獲得 (+30)
+    final initialCoins = controller.coins;
+    final earned = await controller.earnCoinsWithRewardedAd();
+    expect(earned, isTrue);
+    expect(ads.rewardCalls, 1);
+    expect(controller.coins, initialCoins + 30);
+
+    // 2. ゲームオーバーからのリワード復活（1ステージ1回）
+    controller.startNewGame();
+    controller.timeLeft = 0.0;
+    controller.update(0.05);
+    expect(controller.phase, GamePhase.gameOver);
+    expect(controller.canReviveWithAd, isTrue);
+
+    final revived = await controller.reviveWithRewardedAd();
+    expect(revived, isTrue);
+    expect(controller.phase, GamePhase.playing);
+    expect(controller.timeLeft, greaterThanOrEqualTo(25.0));
+    expect(controller.canReviveWithAd, isFalse);
+
+    // 3. 次ステージ遷移時のインタースティシャル経由遷移
+    controller.nextStageWithAd();
+    expect(ads.interstitialCalls, 1);
+    expect(controller.stage, 2);
 
     controller.dispose();
   });

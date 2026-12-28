@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import 'ads/cafe_ad_manager.dart';
 import 'game/cafe_game_controller.dart';
 import 'models/game_models.dart';
 import 'painters/cafe_game_painter.dart';
@@ -180,11 +181,18 @@ class _CafeGameScreenState extends State<CafeGameScreen>
             ),
           ),
           child: SafeArea(
-            child: Center(
-              child: AspectRatio(
-                aspectRatio: CafeLayout.width / CafeLayout.height,
-                child: _CafeViewport(controller: _controller),
-              ),
+            child: Column(
+              children: <Widget>[
+                Expanded(
+                  child: Center(
+                    child: AspectRatio(
+                      aspectRatio: CafeLayout.width / CafeLayout.height,
+                      child: _CafeViewport(controller: _controller),
+                    ),
+                  ),
+                ),
+                CafeBannerAdBar(adManager: _controller.ads),
+              ],
             ),
           ),
         ),

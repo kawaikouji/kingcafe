@@ -234,7 +234,7 @@ class CafeStageClearOverlay extends StatelessWidget {
             const SizedBox(height: 14),
             _CafePrimaryButton(
               label: 'NEXT STAGE ${controller.stage + 1} ▶',
-              onPressed: controller.nextStage,
+              onPressed: controller.nextStageWithAd,
               gradientColors: const <Color>[
                 CafePalette.hudPinkLight,
                 CafePalette.hudPink,
@@ -325,9 +325,31 @@ class CafeGameOverOverlay extends StatelessWidget {
             ),
             _ResultMetricRow(label: 'MAX COMBO', value: '${controller.maxCombo} 連続'),
             const SizedBox(height: 14),
+            ListenableBuilder(
+              listenable: controller.ads,
+              builder: (BuildContext context, _) {
+                if (!controller.canReviveWithAd ||
+                    !controller.ads.isRewardedReady) {
+                  return const SizedBox.shrink();
+                }
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _CafePrimaryButton(
+                    label: '🎬 広告を見て復活！（+25秒）',
+                    onPressed: () {
+                      controller.reviveWithRewardedAd();
+                    },
+                    gradientColors: const <Color>[
+                      Color(0xFF4ADE80),
+                      Color(0xFF16A34A),
+                    ],
+                  ),
+                );
+              },
+            ),
             _CafePrimaryButton(
               label: '🔁 RETRY（もういちど）',
-              onPressed: controller.retryCurrentStage,
+              onPressed: controller.retryCurrentStageWithAd,
               gradientColors: const <Color>[
                 CafePalette.hudPinkLight,
                 CafePalette.hudPink,

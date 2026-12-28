@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../ads/cafe_ad_manager.dart';
 import '../audio/sound_engine.dart';
 import '../models/game_models.dart';
 import '../models/shop_catalog.dart';
@@ -16,15 +17,18 @@ class CafeGameController extends ChangeNotifier {
     CafeStorage? storage,
     SoundEngine? sound,
     CafeSpriteBank? sprites,
+    CafeAdManager? ads,
   })  : storage = storage ?? CafeStorage(),
         sound = sound ?? SoundEngine.create(),
-        sprites = sprites ?? CafeSpriteBank() {
+        sprites = sprites ?? CafeSpriteBank(),
+        ads = ads ?? CafeAdManager() {
     _initCustomersForPreview();
   }
 
   final CafeStorage storage;
   final SoundEngine sound;
   final CafeSpriteBank sprites;
+  final CafeAdManager ads;
   final math.Random _rng = math.Random();
 
   /// テーマ変更のみを MaterialApp へ通知する専用 Notifier（60fps ループと分離）
@@ -62,6 +66,7 @@ class CafeGameController extends ChangeNotifier {
   int stagePerfects = 0;
   int stageEarnedCoins = 0;
   bool isNewHighScore = false;
+  bool canReviveWithAd = false;
 
   // FEVERモード
   double feverGauge = 0.0; // 0.0 .. 1.0
@@ -154,6 +159,13 @@ class CafeGameController extends ChangeNotifier {
     sound.enabled = storage.soundEnabled;
     themeModeNotifier.value = storage.themeMode;
     settingsRevision.value += 1;
+    ads.onBeforeFullScreenAd = () => sound.setBgmPaused(true);
+    ads.onAfterFullScreenAd = () {
+      if (phase != GamePhase.paused) {
+        sound.setBgmPaused(false);
+      }
+    };
+    unawaited(ads.initialize());
     notifyListeners();
   }
 
@@ -219,6 +231,7 @@ class CafeGameController extends ChangeNotifier {
     angryCount = 0;
     stagePerfects = 0;
     stageEarnedCoins = 0;
+    canReviveWithAd = true;
     gameOverReason = GameOverReason.none;
     _pendingGameOverReason = null;
     _pendingGameOverPostDelay = 0.0;
@@ -259,12 +272,90 @@ class CafeGameController extends ChangeNotifier {
     startStage(stage + 1);
   }
 
+  void nextStageWithAd() {
+    sound.unlock();
+    sound.play(SoundEffect.uiTap);
+    ads.maybeShowInterstitialOnTransition(onCompleted: () {
+      startStage(stage + 1);
+    });
+  }
+
   void retryCurrentStage() {
     sound.unlock();
     sound.play(SoundEffect.uiTap);
     score = stageStartScore;
     combo = 0;
     startStage(stage);
+  }
+
+  void retryCurrentStageWithAd() {
+    sound.unlock();
+    sound.play(SoundEffect.uiTap);
+    ads.maybeShowInterstitialOnTransition(onCompleted: () {
+      score = stageStartScore;
+      combo = 0;
+      startStage(stage);
+    });
+  }
+
+  /// リワード広告視聴でゲームオーバーから復活する（1ステージ1回まで）
+  Future<bool> reviveWithRewardedAd() async {
+    if (!canReviveWithAd || phase != GamePhase.gameOver) return false;
+    sound.unlock();
+    sound.play(SoundEffect.uiTap);
+    return ads.showRewardedAd(onRewarded: _reviveFromGameOver);
+  }
+
+  void _reviveFromGameOver() {
+    canReviveWithAd = false;
+    gameOverReason = GameOverReason.none;
+    _pendingGameOverReason = null;
+    _pendingGameOverPostDelay = 0.0;
+    _pendingGameOverMaxWait = 0.0;
+    angryCount = 0;
+    timeLeft = math.max(timeLeft, 25.0);
+    for (final slot in customers) {
+      if (!slot.isEmpty) {
+        slot.patience = 1.0;
+        slot.angryTimer = 0.0;
+      } else if (slot.angryTimer > 0) {
+        slot.angryTimer = 0.0;
+      }
+    }
+    _spawnInitialCustomersIfNeeded();
+    phase = GamePhase.playing;
+    sound.play(SoundEffect.boosterSmile);
+    floatingEffects.add(
+      FloatingEffect(
+        text: 'REVIVE! +25s',
+        position: CafeLayout.kingCenter.translate(0, -64),
+        style: FloatingStyle.boosterBanner,
+        duration: 1.2,
+      ),
+    );
+    notifyListeners();
+  }
+
+  void _spawnInitialCustomersIfNeeded() {
+    final activeCount = customers.where((CustomerSlot c) => !c.isEmpty).length;
+    if (activeCount == 0) {
+      _spawnInitialCustomers();
+    }
+  }
+
+  /// ショップ画面でリワード広告を視聴してコイン +30 を獲得する
+  Future<bool> earnCoinsWithRewardedAd() async {
+    sound.unlock();
+    sound.play(SoundEffect.uiTap);
+    return ads.showRewardedAd(
+      onRewarded: () {
+        coins += 30;
+        unawaited(storage.saveCoins(coins));
+        sound.play(SoundEffect.coinPurchase);
+        settingsRevision.value += 1;
+        notifyListeners();
+      },
+    );
   }
 
   void returnToTitle() {
@@ -1486,6 +1577,7 @@ class CafeGameController extends ChangeNotifier {
   void dispose() {
     themeModeNotifier.dispose();
     settingsRevision.dispose();
+    ads.dispose();
     sprites.dispose();
     sound.dispose();
     super.dispose();

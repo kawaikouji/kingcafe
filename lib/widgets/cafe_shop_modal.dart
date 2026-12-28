@@ -87,6 +87,46 @@ class _CafeShopModalState extends State<CafeShopModal> {
                           filter: _filter,
                         ),
                 ),
+                ListenableBuilder(
+                  listenable: controller.ads,
+                  builder: (BuildContext context, _) {
+                    if (!controller.ads.isRewardedReady) {
+                      return const SizedBox.shrink();
+                    }
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            controller.earnCoinsWithRewardedAd();
+                          },
+                          icon: const Icon(Icons.play_circle_fill_rounded, size: 18),
+                          label: const Text(
+                            '広告を見てコイン +30 🪙',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: CafePalette.hudGold,
+                            foregroundColor: CafePalette.textBrown,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              side: const BorderSide(
+                                color: CafePalette.outlineBrown,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
                   child: _ShopCloseButton(onPressed: controller.closeShop),
