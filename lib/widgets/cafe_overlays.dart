@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../game/cafe_game_controller.dart';
 import '../models/game_models.dart';
+import 'cafe_shop_modal.dart';
 
 /// 現在のゲームフェーズに応じたオーバーレイ画面を表示する統合ウィジェット
 class CafeOverlayLayer extends StatelessWidget {
@@ -22,7 +23,7 @@ class CafeOverlayLayer extends StatelessWidget {
       case GamePhase.paused:
         return CafePauseOverlay(controller: controller);
       case GamePhase.shop:
-        return CafeShopOverlay(controller: controller);
+        return CafeShopModal(controller: controller);
       case GamePhase.stageClear:
         return CafeStageClearOverlay(controller: controller);
       case GamePhase.gameOver:
@@ -174,49 +175,6 @@ class CafePauseOverlay extends StatelessWidget {
                     onPressed: controller.returnToTitle,
                   ),
                 ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// ショップモーダル（コインでカフェ強化）
-class CafeShopOverlay extends StatelessWidget {
-  const CafeShopOverlay({
-    super.key,
-    required this.controller,
-  });
-
-  final CafeGameController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    return _CafeModalBackdrop(
-      child: _CafeModalCard(
-        title: '👑 CAFE SHOP',
-        subtitle: '所持コイン: ${controller.coins} 🪙',
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            for (final type in ShopUpgradeType.values) ...<Widget>[
-              _ShopUpgradeTile(
-                type: type,
-                level: controller.storage.levelOf(type),
-                coins: controller.coins,
-                onBuy: () => controller.buyUpgrade(type),
-              ),
-              const SizedBox(height: 8),
-            ],
-            const SizedBox(height: 6),
-            _CafePrimaryButton(
-              label: 'もどる',
-              onPressed: controller.closeShop,
-              gradientColors: const <Color>[
-                CafePalette.hudPinkLight,
-                CafePalette.hudPink,
               ],
             ),
           ],
@@ -801,118 +759,6 @@ class _SettingToggleRow extends StatelessWidget {
                   color: Colors.white,
                 ),
               ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ShopUpgradeTile extends StatelessWidget {
-  const _ShopUpgradeTile({
-    required this.type,
-    required this.level,
-    required this.coins,
-    required this.onBuy,
-  });
-
-  final ShopUpgradeType type;
-  final int level;
-  final int coins;
-  final VoidCallback onBuy;
-
-  @override
-  Widget build(BuildContext context) {
-    final isMax = level >= type.maxLevel;
-    final cost = type.costForLevel(level);
-    final canBuy = !isMax && coins >= cost;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: CafePalette.pinkShelf, width: 1.5),
-      ),
-      child: Row(
-        children: <Widget>[
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: CafePalette.strawberryPink,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(type.icon, size: 20, color: CafePalette.hudPink),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  '${type.title}  Lv.$level/${type.maxLevel}',
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w900,
-                    color: CafePalette.textBrown,
-                  ),
-                ),
-                Text(
-                  type.subtitle,
-                  style: const TextStyle(
-                    fontSize: 9.8,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF785A4D),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 6),
-          GestureDetector(
-            onTap: canBuy ? onBuy : null,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: isMax
-                    ? CafePalette.boosterGreenDark
-                    : (canBuy ? CafePalette.darkNavy : const Color(0xFFCBD5E1)),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: canBuy ? CafePalette.hudGold : CafePalette.outlineBrown,
-                  width: 1.5,
-                ),
-              ),
-              child: isMax
-                  ? const Text(
-                      'MAX',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                      ),
-                    )
-                  : Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Icon(
-                          Icons.monetization_on_rounded,
-                          size: 13,
-                          color: canBuy ? CafePalette.hudGold : const Color(0xFF64748B),
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          '$cost',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w900,
-                            color: canBuy ? CafePalette.hudGoldLight : CafePalette.textBrown,
-                          ),
-                        ),
-                      ],
-                    ),
             ),
           ),
         ],

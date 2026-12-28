@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 
 import '../audio/sound_engine.dart';
 import '../models/game_models.dart';
+import '../models/shop_catalog.dart';
+import '../painters/sprite_bank.dart';
 import '../storage/cafe_storage.dart';
 
 /// 『とれたて！いちごの王さまカフェ』メインゲームコントローラ
@@ -13,13 +15,16 @@ class CafeGameController extends ChangeNotifier {
   CafeGameController({
     CafeStorage? storage,
     SoundEngine? sound,
+    CafeSpriteBank? sprites,
   })  : storage = storage ?? CafeStorage(),
-        sound = sound ?? SoundEngine.create() {
+        sound = sound ?? SoundEngine.create(),
+        sprites = sprites ?? CafeSpriteBank() {
     _initCustomersForPreview();
   }
 
   final CafeStorage storage;
   final SoundEngine sound;
+  final CafeSpriteBank sprites;
   final math.Random _rng = math.Random();
 
   // ゲームフェーズ・遷移元
@@ -32,7 +37,7 @@ class CafeGameController extends ChangeNotifier {
   StageConfig stageConfig = StageConfig.forStage(1);
   int score = 0;
   int stageStartScore = 0;
-  int coins = 60;
+  int coins = 25;
   int ordersCompleted = 0;
   double timeLeft = 60.0;
   int angryCount = 0;
@@ -96,6 +101,10 @@ class CafeGameController extends ChangeNotifier {
 
   int get remainingLives => (maxAngryAllowed - angryCount).clamp(0, maxAngryAllowed);
 
+  /// 100種コレクション所持数とスコアボーナス倍率（1種ごとに+1%、最大+100%）
+  int get collectionCount => storage.ownedItemIds.length;
+  double get collectionScoreMultiplier => 1.0 + collectionCount * 0.01;
+
   /// 次に押すべき正解食材（Auto Chef ガイドやヒント表示に利用）
   IngredientType? get expectedNextIngredient {
     if (phase != GamePhase.playing) return null;
@@ -122,7 +131,10 @@ class CafeGameController extends ChangeNotifier {
   }
 
   Future<void> initialize() async {
-    await storage.init();
+    await Future.wait(<Future<void>>[
+      storage.init(),
+      sprites.loadAll(),
+    ]);
     coins = storage.coins;
     sound.enabled = storage.soundEnabled;
     notifyListeners();
@@ -140,7 +152,7 @@ class CafeGameController extends ChangeNotifier {
         ),
         CustomerSlot(
           slotIndex: 1,
-          animal: AnimalType.bear,
+          animal: AnimalType.panda,
           recipe: _recipeCatalogStage1[1],
           maxPatienceSeconds: 20.0,
         ),
@@ -301,6 +313,32 @@ class CafeGameController extends ChangeNotifier {
     HapticFeedback.mediumImpact();
     notifyListeners();
     return true;
+  }
+
+  /// 100種ショップアイテムを購入して即時装備する
+  bool buyShopItem(ShopItem item) {
+    if (storage.ownsItem(item.id)) return false;
+    if (coins < item.price) return false;
+
+    coins -= item.price;
+    unawaited(storage.addOwnedItem(item.id));
+    unawaited(storage.setEquippedItem(item.category, item.id));
+    unawaited(storage.saveCoins(coins));
+    sound.play(SoundEffect.coinPurchase);
+    HapticFeedback.mediumImpact();
+    notifyListeners();
+    return true;
+  }
+
+  /// 所持済みショップアイテムの装備／解除を切り替える
+  void toggleEquipShopItem(ShopItem item) {
+    if (!storage.ownsItem(item.id)) return;
+    final isCurrentlyEquipped = storage.equippedByCategory[item.category] == item.id;
+    final nextId = isCurrentlyEquipped ? null : item.id;
+    unawaited(storage.setEquippedItem(item.category, nextId));
+    sound.play(SoundEffect.uiTap);
+    HapticFeedback.selectionClick();
+    notifyListeners();
   }
 
   /// 毎フレーム更新（Ticker から呼び出す）
@@ -733,21 +771,22 @@ class CafeGameController extends ChangeNotifier {
     final basePoints = steps.length * 100 + (slot.patience * 120).round();
     final perfectBonus = isPerfect ? 300 : 0;
     final totalEarnedScore =
-        ((basePoints + perfectBonus) * mult * feverMult).round();
+        ((basePoints + perfectBonus) * mult * feverMult * collectionScoreMultiplier)
+            .round();
     score += totalEarnedScore;
 
     if (score > storage.highScore) {
       isNewHighScore = true;
     }
 
-    // チップコイン計算（コンボ＆ショップ強化＆FEVER適用）
+    // チップコイン計算（獲得コインを1/10バランスに調整・コンボ＆ショップ強化＆FEVER適用）
     final tipLevel = storage.levelOf(ShopUpgradeType.tipBoost);
     final tipMultiplier = 1.0 + tipLevel * 0.20;
     final rawCoins = (10 +
             steps.length * 2 +
             (isPerfect ? 6 + math.min(combo, 6) * 2 : 0)) *
         (isFeverSpecial ? 2 : 1);
-    final earnedCoins = (rawCoins * tipMultiplier).round();
+    final earnedCoins = math.max(1, ((rawCoins * tipMultiplier) / 10.0).round());
     coins += earnedCoins;
     stageEarnedCoins += earnedCoins;
 
@@ -1010,7 +1049,7 @@ class CafeGameController extends ChangeNotifier {
   void _triggerStageClear() {
     phase = GamePhase.stageClear;
     final timeBonus = (timeLeft * 25).round();
-    final clearBonusCoins = 20 + stage * 5;
+    final clearBonusCoins = math.max(2, ((20 + stage * 5) / 10.0).round());
     score += timeBonus;
     coins += clearBonusCoins;
     stageEarnedCoins += clearBonusCoins;
@@ -1048,18 +1087,14 @@ class CafeGameController extends ChangeNotifier {
 
   void _spawnInitialCustomers() {
     customers.clear();
-    const animals = <AnimalType>[
-      AnimalType.rabbit,
-      AnimalType.bear,
-      AnimalType.chick,
-    ];
+    final pool = List<AnimalType>.from(AnimalType.values)..shuffle(_rng);
     final usedNames = <String>{};
     for (int i = 0; i < 3; i++) {
       final recipe = _pickRecipe(avoidNames: usedNames);
       usedNames.add(recipe.name);
       final slot = CustomerSlot(
         slotIndex: i,
-        animal: animals[i],
+        animal: pool[i],
         recipe: recipe,
         maxPatienceSeconds: stageConfig.basePatienceSeconds + i * 1.2,
       )..enterProgress = 0.0;
@@ -1073,6 +1108,21 @@ class CafeGameController extends ChangeNotifier {
         .where((c) => !c.isEmpty && c.slotIndex != slot.slotIndex)
         .map((c) => c.recipe.name)
         .toSet();
+    final usedAnimals = customers
+        .where((c) => !c.isEmpty && c.slotIndex != slot.slotIndex)
+        .map((c) => c.animal)
+        .toSet();
+    final prevAnimal = slot.animal;
+    final animalCandidates = AnimalType.values
+        .where((a) => !usedAnimals.contains(a) && a != prevAnimal)
+        .toList();
+    final fallbackCandidates =
+        AnimalType.values.where((a) => !usedAnimals.contains(a)).toList();
+    final animalPool = animalCandidates.isNotEmpty
+        ? animalCandidates
+        : (fallbackCandidates.isNotEmpty ? fallbackCandidates : AnimalType.values);
+
+    slot.animal = animalPool[_rng.nextInt(animalPool.length)];
     slot.recipe = _pickRecipe(avoidNames: activeNames);
     slot.maxPatienceSeconds =
         stageConfig.basePatienceSeconds + (_rng.nextDouble() * 2.5 - 0.8);
@@ -1235,6 +1285,7 @@ class CafeGameController extends ChangeNotifier {
 
   @override
   void dispose() {
+    sprites.dispose();
     sound.dispose();
     super.dispose();
   }

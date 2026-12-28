@@ -3,6 +3,7 @@ import 'package:kingcafe/audio/sound_engine.dart';
 import 'package:kingcafe/game/cafe_game_controller.dart';
 import 'package:kingcafe/main.dart';
 import 'package:kingcafe/models/game_models.dart';
+import 'package:kingcafe/models/shop_catalog.dart';
 
 class _SilentSoundEngine extends SoundEngine {
   @override
@@ -187,6 +188,69 @@ void main() {
     // 直後に食材をタップしても即座に新客が来て反応する
     controller.handleTapDown(CafeLayout.ingredientButtonRect(0).center);
     expect(controller.customers.any((c) => !c.isEmpty), isTrue);
+    controller.dispose();
+  });
+
+  test('動物お客さんは6種類あり、初期来店3匹は重複せずリスポーンで入れ替わる', () {
+    expect(AnimalType.values.length, 6);
+    final controller = CafeGameController(sound: _SilentSoundEngine());
+    controller.startNewGame();
+
+    final initialSet = controller.customers.map((c) => c.animal).toSet();
+    expect(initialSet.length, 3);
+
+    // 3人全員を退店させてリスポーンさせた際も重複なく別キャラへ入れ替わる
+    final prevSlot0 = controller.customers[0].animal;
+    controller.customers[0].isEmpty = true;
+    controller.customers[0].respawnTimer = 0.01;
+    controller.update(0.05);
+
+    expect(controller.customers[0].isEmpty, isFalse);
+    expect(controller.customers[0].animal, isNot(prevSlot0));
+    expect(controller.customers.map((c) => c.animal).toSet().length, 3);
+    controller.dispose();
+  });
+
+  test('ショップカタログは10カテゴリ×10種のちょうど100種類ありID重複がない', () {
+    expect(ShopCategory.values.length, 10);
+    expect(ShopCatalog.allItems.length, 100);
+    expect(ShopCatalog.byId.length, 100);
+    for (final cat in ShopCategory.values) {
+      expect(ShopCatalog.itemsIn(cat).length, 10);
+    }
+  });
+
+  test('獲得コインは1/10バランスになり、100種ショップアイテムを購入・装備・解除できる', () {
+    final controller = CafeGameController(sound: _SilentSoundEngine());
+    controller.coins = 50;
+    controller.startNewGame();
+
+    final target = controller.activeTargetCustomer;
+    if (target == null) {
+      fail('target customer must not be null');
+    }
+    final coinsBefore = controller.coins;
+    for (final step in target.recipe.steps) {
+      controller.handleTapDown(CafeLayout.ingredientButtonRect(step.index).center);
+    }
+    for (int i = 0; i < 6; i++) {
+      controller.update(0.04);
+    }
+
+    // 1注文あたり獲得コインが1/10（1〜5コイン程度）に抑えられていること
+    final delta = controller.coins - coinsBefore;
+    expect(delta, inInclusiveRange(1, 5));
+
+    // アイテム購入＆即装備＆解除
+    final firstItem = ShopCatalog.allItems.first;
+    final bought = controller.buyShopItem(firstItem);
+    expect(bought, isTrue);
+    expect(controller.storage.ownsItem(firstItem.id), isTrue);
+    expect(controller.storage.equippedItem(firstItem.category)?.id, firstItem.id);
+    expect(controller.collectionCount, 1);
+
+    controller.toggleEquipShopItem(firstItem);
+    expect(controller.storage.equippedItem(firstItem.category), isNull);
     controller.dispose();
   });
 }

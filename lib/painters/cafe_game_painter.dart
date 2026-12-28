@@ -28,9 +28,10 @@ class CafeGamePainter extends CustomPainter {
       canvas.translate(sx, sy);
     }
 
-    // 1. カフェ内装・カウンター・厨房・銀トレイ
+    // 1. カフェ内装・カウンター・厨房・銀トレイ（100種インテリア装備をリアルタイム反映）
     CafeBackgroundPainter.paint(
       canvas,
+      storage: controller.storage,
       time: controller.elapsedTotal,
       isFever: controller.isFever,
       smileTeaFlash: controller.smileTeaFlash,

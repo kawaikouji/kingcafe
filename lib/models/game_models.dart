@@ -140,7 +140,11 @@ enum IngredientType {
   final Color borderColor;
 }
 
-enum AnimalType { rabbit, bear, chick }
+enum AnimalType { rabbit, bear, chick, cat, dog, panda }
+
+enum CustomerExpression { normal, happy, hurry, angry }
+
+enum ChefExpression { normal, happy, mistake, fever }
 
 enum SweetStyle {
   parfait,
@@ -318,7 +322,7 @@ class CustomerSlot {
   }) : patience = 1.0;
 
   final int slotIndex;
-  final AnimalType animal;
+  AnimalType animal;
   OrderRecipe recipe;
   double maxPatienceSeconds;
   double patience; // 1.0 -> 0.0

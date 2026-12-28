@@ -1,7 +1,9 @@
 import 'package:shared_preferences/shared_preferences.dart';
-import '../models/game_models.dart';
 
-/// ハイスコア・コイン・ショップ強化・設定を永続化するストレージ
+import '../models/game_models.dart';
+import '../models/shop_catalog.dart';
+
+/// ハイスコア・コイン・ショップ強化・100種コレクション購入/装備を永続化するストレージ
 /// Web では localStorage、Android は SharedPreferences、iOS は UserDefaults を使用
 class CafeStorage {
   static const String _keyHighScore = 'kingcafe_high_score_v1';
@@ -10,16 +12,24 @@ class CafeStorage {
   static const String _keySoundEnabled = 'kingcafe_sound_enabled_v1';
   static const String _keyAutoServe = 'kingcafe_auto_serve_v1';
   static const String _keyUpgradePrefix = 'kingcafe_upgrade_v1_';
+  static const String _keyOwnedItems = 'kingcafe_owned_shop_items_v1';
+  static const String _keyEquippedPrefix = 'kingcafe_equipped_v1_';
 
   SharedPreferences? _prefs;
 
   int highScore = 0;
-  int coins = 60; // 初回からブースターを体験できるウェルカムコイン
+  int coins = 25; // コイン1/10経済に合わせた初期コイン（最初の小物1つまたはSmile Tea1回分）
   int bestStage = 1;
   bool soundEnabled = true;
   bool autoServe = true;
+
   final Map<ShopUpgradeType, int> upgradeLevels = <ShopUpgradeType, int>{
     for (final type in ShopUpgradeType.values) type: 0,
+  };
+
+  final Set<String> ownedItemIds = <String>{};
+  final Map<ShopCategory, String?> equippedByCategory = <ShopCategory, String?>{
+    for (final cat in ShopCategory.values) cat: null,
   };
 
   Future<void> init() async {
@@ -27,12 +37,26 @@ class CafeStorage {
       final prefs = await SharedPreferences.getInstance();
       _prefs = prefs;
       highScore = prefs.getInt(_keyHighScore) ?? 0;
-      coins = prefs.getInt(_keyCoins) ?? 60;
+      coins = prefs.getInt(_keyCoins) ?? 25;
       bestStage = prefs.getInt(_keyBestStage) ?? 1;
       soundEnabled = prefs.getBool(_keySoundEnabled) ?? true;
       autoServe = prefs.getBool(_keyAutoServe) ?? true;
       for (final type in ShopUpgradeType.values) {
         upgradeLevels[type] = prefs.getInt('$_keyUpgradePrefix${type.name}') ?? 0;
+      }
+      final savedOwned = prefs.getStringList(_keyOwnedItems);
+      if (savedOwned != null) {
+        ownedItemIds
+          ..clear()
+          ..addAll(savedOwned.where(ShopCatalog.byId.containsKey));
+      }
+      for (final cat in ShopCategory.values) {
+        final eq = prefs.getString('$_keyEquippedPrefix${cat.name}');
+        if (eq != null && ownedItemIds.contains(eq)) {
+          equippedByCategory[cat] = eq;
+        } else {
+          equippedByCategory[cat] = null;
+        }
       }
     } catch (_) {
       // テスト環境や権限制限時でもクラッシュせずメモリ上で動作継続
@@ -40,6 +64,25 @@ class CafeStorage {
   }
 
   int levelOf(ShopUpgradeType type) => upgradeLevels[type] ?? 0;
+
+  bool ownsItem(String itemId) => ownedItemIds.contains(itemId);
+
+  ShopItem? equippedItem(ShopCategory category) {
+    final id = equippedByCategory[category];
+    if (id == null) return null;
+    return ShopCatalog.byId[id];
+  }
+
+  /// 装備状態の変更を検知するためのキャッシュキー（背景Pictureキャッシュ再生成用）
+  String get decorCacheKey => <String>[
+        equippedByCategory[ShopCategory.cafeTheme] ?? '-',
+        equippedByCategory[ShopCategory.cafeWindow] ?? '-',
+        equippedByCategory[ShopCategory.cafeLighting] ?? '-',
+        equippedByCategory[ShopCategory.kitchenLeft] ?? '-',
+        equippedByCategory[ShopCategory.kitchenRight] ?? '-',
+        equippedByCategory[ShopCategory.kitchenCloth] ?? '-',
+        equippedByCategory[ShopCategory.kitchenTray] ?? '-',
+      ].join('|');
 
   Future<void> saveProgress({
     required int score,
@@ -88,5 +131,24 @@ class CafeStorage {
     final prefs = _prefs;
     if (prefs == null) return;
     await prefs.setInt('$_keyUpgradePrefix${type.name}', level);
+  }
+
+  Future<void> addOwnedItem(String itemId) async {
+    ownedItemIds.add(itemId);
+    final prefs = _prefs;
+    if (prefs == null) return;
+    await prefs.setStringList(_keyOwnedItems, ownedItemIds.toList(growable: false));
+  }
+
+  Future<void> setEquippedItem(ShopCategory category, String? itemId) async {
+    equippedByCategory[category] = itemId;
+    final prefs = _prefs;
+    if (prefs == null) return;
+    final key = '$_keyEquippedPrefix${category.name}';
+    if (itemId == null) {
+      await prefs.remove(key);
+    } else {
+      await prefs.setString(key, itemId);
+    }
   }
 }
