@@ -1,9 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:kingcafe/audio/sound_engine.dart';
 import 'package:kingcafe/game/cafe_game_controller.dart';
 import 'package:kingcafe/main.dart';
 import 'package:kingcafe/models/game_models.dart';
 import 'package:kingcafe/models/shop_catalog.dart';
+import 'package:kingcafe/screens/settings_screen.dart';
+import 'package:kingcafe/storage/cafe_storage.dart';
 
 class _SilentSoundEngine extends SoundEngine {
   @override
@@ -308,5 +311,84 @@ void main() {
     controller.update(0.05);
     expect(controller.screenShake, 0.0);
     controller.dispose();
+  });
+
+  testWidgets('タイトル画面から設定画面を開いて設定変更・テーマ切替・記録初期化ができる',
+      (WidgetTester tester) async {
+    final controller = CafeGameController(sound: _SilentSoundEngine());
+    controller.coins = 500;
+    controller.storage.highScore = 12345;
+    controller.storage.bestStage = 4;
+    controller.buyShopItem(ShopCatalog.allItems.first);
+
+    await tester.pumpWidget(StrawberryKingCafeApp(controller: controller));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // タイトル画面の「設定」ボタンをタップ
+    expect(find.text('設定'), findsOneWidget);
+    await tester.tap(find.text('設定'));
+    await tester.pumpAndSettle();
+
+    // 設定画面の主要項目が表示されること
+    expect(find.text('プレイ記録'), findsOneWidget);
+    expect(find.text('12,345'), findsOneWidget);
+    expect(find.text('STAGE 4'), findsOneWidget);
+    expect(find.text('1 / 100'), findsOneWidget);
+    expect(find.text('テーマ設定'), findsOneWidget);
+    expect(find.text('効果音（サウンド）'), findsOneWidget);
+    expect(find.text('触覚フィードバック'), findsOneWidget);
+    expect(find.text('完成時の自動提供'), findsOneWidget);
+
+    // テーマ設定をダークに変更
+    await tester.tap(find.text('テーマ設定'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ダーク'));
+    await tester.pumpAndSettle();
+    expect(controller.storage.themeMode, ThemeMode.dark);
+    expect(controller.themeModeNotifier.value, ThemeMode.dark);
+
+    // 触覚フィードバックをOFFに切替
+    await tester.tap(find.text('触覚フィードバック'));
+    await tester.pumpAndSettle();
+    expect(controller.storage.hapticsEnabled, isFalse);
+
+    // 下部へスクロールしてデータ管理・アプリ情報項目を確認
+    final scrollable = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.text('バージョン'),
+      250,
+      scrollable: scrollable,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('記録を初期化'), findsOneWidget);
+    expect(find.text('他のアプリを見る'), findsOneWidget);
+    expect(find.text('ライセンス'), findsOneWidget);
+    expect(find.text('バージョン'), findsOneWidget);
+
+    // 記録を初期化を実行 → 記録系は初期値に戻り、テーマ・触覚設定は保持される
+    await tester.tap(find.text('記録を初期化'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('初期化する'));
+    await tester.pumpAndSettle();
+
+    expect(controller.storage.highScore, 0);
+    expect(controller.storage.bestStage, 1);
+    expect(controller.coins, CafeStorage.initialCoins);
+    expect(controller.collectionCount, 0);
+    expect(controller.storage.themeMode, ThemeMode.dark);
+    expect(controller.storage.hapticsEnabled, isFalse);
+
+    controller.dispose();
+  });
+
+  test('開発者ストアURLがAndroidとiOSで正しく切り替わる', () {
+    expect(
+      SettingsScreen.resolveDeveloperStoreUrl(isIOS: false),
+      'https://play.google.com/store/apps/dev?id=6874100708327409187',
+    );
+    expect(
+      SettingsScreen.resolveDeveloperStoreUrl(isIOS: true),
+      'https://apps.apple.com/jp/developer/kouji-kawai/id170448691',
+    );
   });
 }

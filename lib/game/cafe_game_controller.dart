@@ -27,6 +27,14 @@ class CafeGameController extends ChangeNotifier {
   final CafeSpriteBank sprites;
   final math.Random _rng = math.Random();
 
+  /// テーマ変更のみを MaterialApp へ通知する専用 Notifier（60fps ループと分離）
+  final ValueNotifier<ThemeMode> themeModeNotifier = ValueNotifier<ThemeMode>(
+    ThemeMode.system,
+  );
+
+  /// 設定・統計値の変化のみを SettingsScreen へ通知する専用 Notifier
+  final ValueNotifier<int> settingsRevision = ValueNotifier<int>(0);
+
   // ゲームフェーズ・遷移元
   GamePhase phase = GamePhase.title;
   GamePhase _phaseBeforeShop = GamePhase.title;
@@ -144,6 +152,8 @@ class CafeGameController extends ChangeNotifier {
     ]);
     coins = storage.coins;
     sound.enabled = storage.soundEnabled;
+    themeModeNotifier.value = storage.themeMode;
+    settingsRevision.value += 1;
     notifyListeners();
   }
 
@@ -298,22 +308,111 @@ class CafeGameController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void toggleSound() {
-    final next = !storage.soundEnabled;
-    sound.enabled = next;
-    unawaited(storage.setSoundEnabled(next));
-    if (next) {
+  void toggleSound() => setSoundEnabled(!storage.soundEnabled);
+
+  void setSoundEnabled(bool enabled) {
+    sound.enabled = enabled;
+    unawaited(storage.setSoundEnabled(enabled));
+    if (enabled) {
       sound.unlock();
       sound.play(SoundEffect.uiTap);
     }
+    settingsRevision.value += 1;
     notifyListeners();
   }
 
-  void toggleAutoServe() {
-    final next = !storage.autoServe;
-    unawaited(storage.setAutoServe(next));
-    sound.play(SoundEffect.uiTap);
+  void toggleHaptics() => setHapticsEnabled(!storage.hapticsEnabled);
+
+  void setHapticsEnabled(bool enabled) {
+    unawaited(storage.setHapticsEnabled(enabled));
+    if (enabled) {
+      HapticFeedback.selectionClick();
+    }
+    settingsRevision.value += 1;
     notifyListeners();
+  }
+
+  void toggleAutoServe() => setAutoServe(!storage.autoServe);
+
+  void setAutoServe(bool enabled) {
+    unawaited(storage.setAutoServe(enabled));
+    sound.play(SoundEffect.uiTap);
+    settingsRevision.value += 1;
+    notifyListeners();
+  }
+
+  void setThemeMode(ThemeMode mode) {
+    unawaited(storage.setThemeMode(mode));
+    themeModeNotifier.value = mode;
+    sound.play(SoundEffect.uiTap);
+    settingsRevision.value += 1;
+    notifyListeners();
+  }
+
+  /// 全セーブデータ（ハイスコア・コイン・強化・100種コレクション）を初期化する
+  Future<void> resetAllProgress() async {
+    await storage.resetAllProgress();
+    coins = storage.coins;
+    score = 0;
+    stageStartScore = 0;
+    stage = 1;
+    stageConfig = StageConfig.forStage(1);
+    ordersCompleted = 0;
+    timeLeft = stageConfig.timeLimitSeconds;
+    angryCount = 0;
+    combo = 0;
+    maxCombo = 0;
+    stagePerfects = 0;
+    stageEarnedCoins = 0;
+    isNewHighScore = false;
+    feverGauge = 0.0;
+    isFever = false;
+    feverTimeLeft = 0.0;
+    autoChefTimeLeft = 0.0;
+    smileTeaFlash = 0.0;
+    berryRushFlash = 0.0;
+    gameOverReason = GameOverReason.none;
+    _pendingGameOverReason = null;
+    _pendingGameOverPostDelay = 0.0;
+    _pendingGameOverMaxWait = 0.0;
+    traySteps.clear();
+    trayReadyToServe = false;
+    _autoServeCountdown = 0.0;
+    flyingSweets.clear();
+    floatingEffects.clear();
+    particles.clear();
+    kingMood = KingMood.idle;
+    kingMoodTimer = 0.0;
+    kingBounce = 0.0;
+    screenShake = 0.0;
+    phase = GamePhase.title;
+    _initCustomersForPreview();
+    settingsRevision.value += 1;
+    notifyListeners();
+  }
+
+  void _triggerLightHaptic() {
+    if (storage.hapticsEnabled) {
+      HapticFeedback.lightImpact();
+    }
+  }
+
+  void _triggerMediumHaptic() {
+    if (storage.hapticsEnabled) {
+      HapticFeedback.mediumImpact();
+    }
+  }
+
+  void _triggerHeavyHaptic() {
+    if (storage.hapticsEnabled) {
+      HapticFeedback.heavyImpact();
+    }
+  }
+
+  void _triggerSelectionHaptic() {
+    if (storage.hapticsEnabled) {
+      HapticFeedback.selectionClick();
+    }
   }
 
   bool buyUpgrade(ShopUpgradeType type) {
@@ -327,7 +426,7 @@ class CafeGameController extends ChangeNotifier {
     unawaited(storage.setUpgradeLevel(type, nextLevel));
     unawaited(storage.saveCoins(coins));
     sound.play(SoundEffect.coinPurchase);
-    HapticFeedback.mediumImpact();
+    _triggerMediumHaptic();
     notifyListeners();
     return true;
   }
@@ -342,7 +441,7 @@ class CafeGameController extends ChangeNotifier {
     unawaited(storage.setEquippedItem(item.category, item.id));
     unawaited(storage.saveCoins(coins));
     sound.play(SoundEffect.coinPurchase);
-    HapticFeedback.mediumImpact();
+    _triggerMediumHaptic();
     notifyListeners();
     return true;
   }
@@ -354,7 +453,7 @@ class CafeGameController extends ChangeNotifier {
     final nextId = isCurrentlyEquipped ? null : item.id;
     unawaited(storage.setEquippedItem(item.category, nextId));
     sound.play(SoundEffect.uiTap);
-    HapticFeedback.selectionClick();
+    _triggerSelectionHaptic();
     notifyListeners();
   }
 
@@ -624,7 +723,7 @@ class CafeGameController extends ChangeNotifier {
         trayReadyToServe = false;
       }
       sound.play(SoundEffect.uiTap);
-      HapticFeedback.selectionClick();
+      _triggerSelectionHaptic();
       notifyListeners();
     }
   }
@@ -665,7 +764,7 @@ class CafeGameController extends ChangeNotifier {
       kingMood = KingMood.fever;
       kingMoodTimer = 0.6;
       sound.play(SoundEffect.completeBell);
-      HapticFeedback.lightImpact();
+      _triggerLightHaptic();
       _serveOrder(target, isFeverSpecial: true, isRush: false);
       return;
     }
@@ -706,7 +805,7 @@ class CafeGameController extends ChangeNotifier {
       kingMood = KingMood.cooking;
       kingMoodTimer = 0.35;
       sound.playStepPop(expectedIndex);
-      HapticFeedback.lightImpact();
+      _triggerLightHaptic();
 
       _spawnBurstParticles(
         CafeLayout.trayCenter.translate(0, -14 - expectedIndex * 10.0),
@@ -767,7 +866,7 @@ class CafeGameController extends ChangeNotifier {
       kingMood = KingMood.mistake;
       kingMoodTimer = 0.65;
       sound.play(SoundEffect.mistakeBuzzer);
-      HapticFeedback.heavyImpact();
+      _triggerHeavyHaptic();
 
       floatingEffects.add(
         FloatingEffect(
@@ -954,7 +1053,7 @@ class CafeGameController extends ChangeNotifier {
     traySteps.clear();
     trayReadyToServe = false;
     sound.play(SoundEffect.feverFanfare);
-    HapticFeedback.mediumImpact();
+    _triggerMediumHaptic();
 
     floatingEffects.add(
       FloatingEffect(
@@ -975,7 +1074,7 @@ class CafeGameController extends ChangeNotifier {
 
     if (coins < booster.cost) {
       sound.play(SoundEffect.mistakeBuzzer);
-      HapticFeedback.selectionClick();
+      _triggerSelectionHaptic();
       floatingEffects.add(
         FloatingEffect(
           text: 'コイン不足 (${booster.cost}🪙)',
@@ -1010,7 +1109,7 @@ class CafeGameController extends ChangeNotifier {
           );
         }
         sound.play(SoundEffect.boosterSmile);
-        HapticFeedback.mediumImpact();
+        _triggerMediumHaptic();
         floatingEffects.add(
           FloatingEffect(
             text: 'SMILE TEA!',
@@ -1026,7 +1125,7 @@ class CafeGameController extends ChangeNotifier {
         final bonusSec = storage.levelOf(ShopUpgradeType.autoChefBoost).toDouble();
         autoChefTimeLeft = math.max(autoChefTimeLeft, 5.0 + bonusSec);
         sound.play(SoundEffect.boosterAutoChef);
-        HapticFeedback.mediumImpact();
+        _triggerMediumHaptic();
         _spawnBurstParticles(
           CafeLayout.kingCenter.translate(0, -18),
           count: 16,
@@ -1055,7 +1154,7 @@ class CafeGameController extends ChangeNotifier {
         traySteps.clear();
         trayReadyToServe = false;
         sound.play(SoundEffect.boosterBerryRush);
-        HapticFeedback.heavyImpact();
+        _triggerHeavyHaptic();
 
         floatingEffects.add(
           FloatingEffect(
@@ -1094,7 +1193,7 @@ class CafeGameController extends ChangeNotifier {
     }
 
     sound.play(SoundEffect.angryLeave);
-    HapticFeedback.heavyImpact();
+    _triggerHeavyHaptic();
 
     floatingEffects.add(
       FloatingEffect(
@@ -1138,7 +1237,7 @@ class CafeGameController extends ChangeNotifier {
       isNewHighScore = true;
     }
     sound.play(SoundEffect.stageClear);
-    HapticFeedback.mediumImpact();
+    _triggerMediumHaptic();
 
     for (int i = 0; i < 32; i++) {
       _spawnFeverConfetti();
@@ -1161,7 +1260,7 @@ class CafeGameController extends ChangeNotifier {
     isFever = false;
     trayReadyToServe = false;
     sound.play(SoundEffect.gameOver);
-    HapticFeedback.heavyImpact();
+    _triggerHeavyHaptic();
     unawaited(storage.saveProgress(
       score: score,
       currentCoins: coins,
@@ -1370,6 +1469,8 @@ class CafeGameController extends ChangeNotifier {
 
   @override
   void dispose() {
+    themeModeNotifier.dispose();
+    settingsRevision.dispose();
     sprites.dispose();
     sound.dispose();
     super.dispose();

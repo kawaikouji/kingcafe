@@ -1,8 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../audio/sound_engine.dart';
 import '../game/cafe_game_controller.dart';
 import '../models/game_models.dart';
+import '../screens/settings_screen.dart';
 import 'cafe_shop_modal.dart';
+
+void _openSettingsScreen(BuildContext context, CafeGameController controller) {
+  controller.sound.unlock();
+  controller.sound.play(SoundEffect.uiTap);
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => SettingsScreen(controller: controller),
+    ),
+  );
+}
 
 /// 現在のゲームフェーズに応じたオーバーレイ画面を表示する統合ウィジェット
 class CafeOverlayLayer extends StatelessWidget {
@@ -85,7 +97,7 @@ class CafeTitleOverlay extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            // サブボタン行（SHOP / サウンド切替）
+            // サブボタン行（SHOP / 設定 / サウンド切替）
             Row(
               children: <Widget>[
                 Expanded(
@@ -95,15 +107,21 @@ class CafeTitleOverlay extends StatelessWidget {
                     onPressed: controller.openShop,
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Expanded(
                   child: _CafeSecondaryButton(
-                    icon: controller.storage.soundEnabled
-                        ? Icons.volume_up_rounded
-                        : Icons.volume_off_rounded,
-                    label: controller.storage.soundEnabled ? 'SOUND ON' : 'SOUND OFF',
-                    onPressed: controller.toggleSound,
+                    icon: Icons.settings_rounded,
+                    label: '設定',
+                    onPressed: () => _openSettingsScreen(context, controller),
                   ),
+                ),
+                const SizedBox(width: 8),
+                _CafeIconToggleButton(
+                  icon: controller.storage.soundEnabled
+                      ? Icons.volume_up_rounded
+                      : Icons.volume_off_rounded,
+                  tooltip: controller.storage.soundEnabled ? 'SOUND ON' : 'SOUND OFF',
+                  onPressed: controller.toggleSound,
                 ),
               ],
             ),
@@ -167,7 +185,15 @@ class CafePauseOverlay extends StatelessWidget {
                     onPressed: controller.retryCurrentStage,
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _CafeSecondaryButton(
+                    icon: Icons.settings_rounded,
+                    label: '設定',
+                    onPressed: () => _openSettingsScreen(context, controller),
+                  ),
+                ),
+                const SizedBox(width: 8),
                 Expanded(
                   child: _CafeSecondaryButton(
                     icon: Icons.home_rounded,
@@ -414,15 +440,18 @@ class _StatChipsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: <Widget>[
-        _MiniBadge(label: 'BEST ${_fmtNum(highScore)}'),
-        const SizedBox(width: 6),
-        _MiniBadge(label: '🪙 ${_fmtNum(coins)}'),
-        const SizedBox(width: 6),
-        _MiniBadge(label: 'STAGE $bestStage'),
-      ],
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          _MiniBadge(label: 'BEST ${_fmtNum(highScore)}'),
+          const SizedBox(width: 6),
+          _MiniBadge(label: '🪙 ${_fmtNum(coins)}'),
+          const SizedBox(width: 6),
+          _MiniBadge(label: 'STAGE $bestStage'),
+        ],
+      ),
     );
   }
 }
@@ -699,6 +728,50 @@ class _CafeSecondaryButton extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CafeIconToggleButton extends StatelessWidget {
+  const _CafeIconToggleButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: SizedBox(
+        width: 44,
+        height: 40,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: <Color>[Color(0xFFFFFBEB), CafePalette.spongeYellow],
+            ),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: CafePalette.hudGold, width: 2.0),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: onPressed,
+              child: Center(
+                child: Icon(icon, size: 19, color: CafePalette.darkNavy),
+              ),
             ),
           ),
         ),

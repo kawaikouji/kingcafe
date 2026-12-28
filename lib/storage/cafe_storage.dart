@@ -1,3 +1,4 @@
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/game_models.dart';
@@ -6,11 +7,15 @@ import '../models/shop_catalog.dart';
 /// ハイスコア・コイン・ショップ強化・100種コレクション購入/装備を永続化するストレージ
 /// Web では localStorage、Android は SharedPreferences、iOS は UserDefaults を使用
 class CafeStorage {
+  static const int initialCoins = 25;
+
   static const String _keyHighScore = 'kingcafe_high_score_v1';
   static const String _keyCoins = 'kingcafe_coins_v1';
   static const String _keyBestStage = 'kingcafe_best_stage_v1';
   static const String _keySoundEnabled = 'kingcafe_sound_enabled_v1';
+  static const String _keyHapticsEnabled = 'kingcafe_haptics_enabled_v1';
   static const String _keyAutoServe = 'kingcafe_auto_serve_v1';
+  static const String _keyThemeMode = 'kingcafe_theme_mode_v1';
   static const String _keyUpgradePrefix = 'kingcafe_upgrade_v1_';
   static const String _keyOwnedItems = 'kingcafe_owned_shop_items_v1';
   static const String _keyEquippedPrefix = 'kingcafe_equipped_v1_';
@@ -18,10 +23,12 @@ class CafeStorage {
   SharedPreferences? _prefs;
 
   int highScore = 0;
-  int coins = 25; // コイン1/10経済に合わせた初期コイン（最初の小物1つまたはSmile Tea1回分）
+  int coins = initialCoins; // コイン1/10経済に合わせた初期コイン（最初の小物1つまたはSmile Tea1回分）
   int bestStage = 1;
   bool soundEnabled = true;
+  bool hapticsEnabled = true;
   bool autoServe = true;
+  ThemeMode themeMode = ThemeMode.system;
 
   final Map<ShopUpgradeType, int> upgradeLevels = <ShopUpgradeType, int>{
     for (final type in ShopUpgradeType.values) type: 0,
@@ -37,10 +44,12 @@ class CafeStorage {
       final prefs = await SharedPreferences.getInstance();
       _prefs = prefs;
       highScore = prefs.getInt(_keyHighScore) ?? 0;
-      coins = prefs.getInt(_keyCoins) ?? 25;
+      coins = prefs.getInt(_keyCoins) ?? initialCoins;
       bestStage = prefs.getInt(_keyBestStage) ?? 1;
       soundEnabled = prefs.getBool(_keySoundEnabled) ?? true;
+      hapticsEnabled = prefs.getBool(_keyHapticsEnabled) ?? true;
       autoServe = prefs.getBool(_keyAutoServe) ?? true;
+      themeMode = _parseThemeMode(prefs.getString(_keyThemeMode));
       for (final type in ShopUpgradeType.values) {
         upgradeLevels[type] = prefs.getInt('$_keyUpgradePrefix${type.name}') ?? 0;
       }
@@ -119,11 +128,64 @@ class CafeStorage {
     await prefs.setBool(_keySoundEnabled, value);
   }
 
+  Future<void> setHapticsEnabled(bool value) async {
+    hapticsEnabled = value;
+    final prefs = _prefs;
+    if (prefs == null) return;
+    await prefs.setBool(_keyHapticsEnabled, value);
+  }
+
   Future<void> setAutoServe(bool value) async {
     autoServe = value;
     final prefs = _prefs;
     if (prefs == null) return;
     await prefs.setBool(_keyAutoServe, value);
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    themeMode = mode;
+    final prefs = _prefs;
+    if (prefs == null) return;
+    await prefs.setString(_keyThemeMode, mode.name);
+  }
+
+  /// ハイスコア・コイン・ステージ進行・強化・100種コレクション所持/装備をすべて初期化する
+  /// （サウンド・触覚・自動提供・テーマのアプリ設定は保持する）
+  Future<void> resetAllProgress() async {
+    highScore = 0;
+    coins = initialCoins;
+    bestStage = 1;
+    for (final type in ShopUpgradeType.values) {
+      upgradeLevels[type] = 0;
+    }
+    ownedItemIds.clear();
+    for (final cat in ShopCategory.values) {
+      equippedByCategory[cat] = null;
+    }
+
+    final prefs = _prefs;
+    if (prefs == null) return;
+    await Future.wait(<Future<bool>>[
+      prefs.remove(_keyHighScore),
+      prefs.remove(_keyCoins),
+      prefs.remove(_keyBestStage),
+      prefs.remove(_keyOwnedItems),
+      for (final type in ShopUpgradeType.values)
+        prefs.remove('$_keyUpgradePrefix${type.name}'),
+      for (final cat in ShopCategory.values)
+        prefs.remove('$_keyEquippedPrefix${cat.name}'),
+    ]);
+  }
+
+  static ThemeMode _parseThemeMode(String? raw) {
+    switch (raw) {
+      case 'light':
+        return ThemeMode.light;
+      case 'dark':
+        return ThemeMode.dark;
+      default:
+        return ThemeMode.system;
+    }
   }
 
   Future<void> setUpgradeLevel(ShopUpgradeType type, int level) async {

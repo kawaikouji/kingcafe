@@ -25,28 +25,81 @@ Future<void> main() async {
   runApp(const StrawberryKingCafeApp());
 }
 
-class StrawberryKingCafeApp extends StatelessWidget {
-  const StrawberryKingCafeApp({super.key});
+class StrawberryKingCafeApp extends StatefulWidget {
+  const StrawberryKingCafeApp({
+    super.key,
+    this.controller,
+  });
+
+  final CafeGameController? controller;
+
+  @override
+  State<StrawberryKingCafeApp> createState() => _StrawberryKingCafeAppState();
+}
+
+class _StrawberryKingCafeAppState extends State<StrawberryKingCafeApp> {
+  late final CafeGameController _controller;
+  late final bool _ownsController;
+
+  @override
+  void initState() {
+    super.initState();
+    final external = widget.controller;
+    if (external != null) {
+      _controller = external;
+      _ownsController = false;
+    } else {
+      _controller = CafeGameController();
+      _ownsController = true;
+      unawaited(_controller.initialize());
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_ownsController) {
+      _controller.dispose();
+    }
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'とれたて！いちごの王さまカフェ',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: CafePalette.hudPink,
-          brightness: Brightness.light,
-        ),
-      ),
-      home: const CafeGameScreen(),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: _controller.themeModeNotifier,
+      builder: (BuildContext context, ThemeMode themeMode, _) {
+        return MaterialApp(
+          title: 'とれたて！いちごの王さまカフェ',
+          debugShowCheckedModeBanner: false,
+          themeMode: themeMode,
+          theme: ThemeData(
+            useMaterial3: true,
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: CafePalette.hudPink,
+              brightness: Brightness.light,
+            ),
+          ),
+          darkTheme: ThemeData(
+            useMaterial3: true,
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: CafePalette.hudPink,
+              brightness: Brightness.dark,
+            ),
+          ),
+          home: CafeGameScreen(controller: _controller),
+        );
+      },
     );
   }
 }
 
 class CafeGameScreen extends StatefulWidget {
-  const CafeGameScreen({super.key});
+  const CafeGameScreen({
+    super.key,
+    required this.controller,
+  });
+
+  final CafeGameController controller;
 
   @override
   State<CafeGameScreen> createState() => _CafeGameScreenState();
@@ -54,16 +107,15 @@ class CafeGameScreen extends StatefulWidget {
 
 class _CafeGameScreenState extends State<CafeGameScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  late final CafeGameController _controller;
   late final Ticker _ticker;
   Duration _lastElapsed = Duration.zero;
+
+  CafeGameController get _controller => widget.controller;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _controller = CafeGameController();
-    unawaited(_controller.initialize());
     _ticker = createTicker(_onTick)..start();
   }
 
@@ -87,7 +139,6 @@ class _CafeGameScreenState extends State<CafeGameScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
-    _controller.dispose();
     super.dispose();
   }
 
