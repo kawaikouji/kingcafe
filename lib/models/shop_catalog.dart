@@ -1302,3 +1302,4 @@ abstract final class ShopCatalog {
   static List<ShopItem> itemsIn(ShopCategory category) =>
       allItems.where((item) => item.category == category).toList(growable: false);
 }
+

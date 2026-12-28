@@ -1,4 +1,4 @@
-package com.example.kingcafe
+package com.game.kingcafe
 
 import io.flutter.embedding.android.FlutterActivity
 

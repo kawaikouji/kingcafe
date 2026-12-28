@@ -23,7 +23,9 @@ abstract final class CafeCharactersPainter {
 
       _drawAnimalSlot(canvas, game, slot, cx, isTarget);
 
-      if (!slot.isEmpty) {
+      if (!slot.isEmpty &&
+          game.phase != GamePhase.title &&
+          game.phase != GamePhase.howToPlay) {
         _drawOrderBubble(canvas, game, slot, cx, isTarget);
       }
     }
@@ -486,7 +488,7 @@ abstract final class CafeCharactersPainter {
     canvas.restore();
 
     // 銀トレイ上のスイーツ描画
-    if (game.phase == GamePhase.title) {
+    if (game.phase == GamePhase.title || game.phase == GamePhase.howToPlay) {
       CafeDrawHelpers.drawFinishedSweet(
         canvas,
         SweetStyle.parfait,

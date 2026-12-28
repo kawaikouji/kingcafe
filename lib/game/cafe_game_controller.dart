@@ -183,6 +183,14 @@ class CafeGameController extends ChangeNotifier {
     targetSlotIndex = 0;
   }
 
+  /// タイトルから遊び方画面を開く
+  void openHowToPlay() {
+    sound.unlock();
+    sound.play(SoundEffect.uiTap);
+    phase = GamePhase.howToPlay;
+    notifyListeners();
+  }
+
   /// 新規ゲーム開始（Stage 1から）
   void startNewGame() {
     sound.unlock();
@@ -262,6 +270,7 @@ class CafeGameController extends ChangeNotifier {
   void returnToTitle() {
     sound.unlock();
     sound.play(SoundEffect.uiTap);
+    sound.setBgmPaused(false);
     phase = GamePhase.title;
     _pendingGameOverReason = null;
     _pendingGameOverPostDelay = 0.0;
@@ -282,6 +291,7 @@ class CafeGameController extends ChangeNotifier {
   void pauseGame() {
     if (phase != GamePhase.playing || isPendingGameOver) return;
     sound.play(SoundEffect.uiTap);
+    sound.setBgmPaused(true);
     phase = GamePhase.paused;
     notifyListeners();
   }
@@ -289,6 +299,7 @@ class CafeGameController extends ChangeNotifier {
   void resumeGame() {
     if (phase != GamePhase.paused) return;
     sound.play(SoundEffect.uiTap);
+    sound.setBgmPaused(false);
     phase = GamePhase.playing;
     notifyListeners();
   }
@@ -908,6 +919,10 @@ class CafeGameController extends ChangeNotifier {
   }) {
     final steps = overrideSteps ?? slot.recipe.steps;
     final dest = Offset(CafeLayout.customerCenterX[slot.slotIndex], 208);
+
+    if (!isRush && !isFeverSpecial) {
+      sound.play(SoundEffect.serveSwoosh);
+    }
 
     flyingSweets.add(
       FlyingSweet(

@@ -246,6 +246,7 @@ enum ShopUpgradeType {
 
 enum GamePhase {
   title,
+  howToPlay,
   playing,
   paused,
   shop,

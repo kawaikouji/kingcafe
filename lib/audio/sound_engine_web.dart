@@ -1,15 +1,39 @@
+import 'dart:async';
+
+import 'package:audioplayers/audioplayers.dart';
 import 'package:web/web.dart' as web;
 import 'sound_engine.dart';
 import 'wav_synth.dart';
 
 SoundEngine createPlatformSoundEngine() => _WebAudioSoundEngine();
 
-/// Web Audio API によるゼロ遅延プロシージャル効果音エンジン
+/// Web Audio API / AudioPlayers 効果音＋BGMエンジン
 class _WebAudioSoundEngine extends SoundEngine {
+  static const double _bgmVolume = 0.35;
+  static const double _seVolume = 0.90;
+
   web.AudioContext? _ctx;
+  final Map<SoundEffect, Future<AudioPool>> _poolFutures =
+      <SoundEffect, Future<AudioPool>>{};
+  AudioPlayer? _bgmPlayer;
+  bool _initialized = false;
+  bool _bgmStarted = false;
+  bool _bgmPaused = false;
+  bool _enabled = true;
 
   @override
-  bool enabled = true;
+  bool get enabled => _enabled;
+
+  @override
+  set enabled(bool value) {
+    if (_enabled == value) return;
+    _enabled = value;
+    if (!value) {
+      unawaited(_pauseBgmSafe());
+    } else if (!_bgmPaused) {
+      startBgm();
+    }
+  }
 
   web.AudioContext? _ensureContext() {
     try {
@@ -27,11 +51,102 @@ class _WebAudioSoundEngine extends SoundEngine {
   @override
   void unlock() {
     _ensureContext();
+    if (!_initialized) {
+      _initialized = true;
+      try {
+        for (final effect in SoundEffect.values) {
+          _getOrCreatePool(effect);
+        }
+        final bgm = AudioPlayer();
+        unawaited(bgm.setReleaseMode(ReleaseMode.loop));
+        unawaited(bgm.setVolume(_bgmVolume));
+        _bgmPlayer = bgm;
+      } catch (_) {}
+    }
+    if (_enabled && !_bgmStarted && !_bgmPaused) {
+      startBgm();
+    }
+  }
+
+  Future<AudioPool> _getOrCreatePool(SoundEffect effect) {
+    return _poolFutures.putIfAbsent(effect, () {
+      return AudioPool.create(
+        source: AssetSource(SoundRecipes.assetPathFor(effect)),
+        minPlayers: 1,
+        maxPlayers: 3,
+        playerMode: PlayerMode.mediaPlayer,
+      );
+    });
+  }
+
+  @override
+  void startBgm() {
+    if (!_enabled) return;
+    if (_bgmPlayer == null) {
+      unlock();
+      return;
+    }
+    final bgm = _bgmPlayer;
+    if (bgm == null) return;
+    _bgmPaused = false;
+    unawaited(_startBgmSafe(bgm));
+  }
+
+  Future<void> _startBgmSafe(AudioPlayer bgm) async {
+    try {
+      if (!_bgmStarted) {
+        _bgmStarted = true;
+        await bgm.play(AssetSource('audio/cafe_bgm.wav'), volume: _bgmVolume);
+      } else {
+        await bgm.resume();
+      }
+    } catch (_) {
+      _bgmStarted = false;
+    }
+  }
+
+  Future<void> _pauseBgmSafe() async {
+    try {
+      await _bgmPlayer?.pause();
+    } catch (_) {}
+  }
+
+  @override
+  void stopBgm() {
+    _bgmStarted = false;
+    _bgmPaused = false;
+    try {
+      unawaited(_bgmPlayer?.stop());
+    } catch (_) {}
+  }
+
+  @override
+  void setBgmPaused(bool paused) {
+    _bgmPaused = paused;
+    if (paused) {
+      unawaited(_pauseBgmSafe());
+    } else if (_enabled) {
+      startBgm();
+    }
   }
 
   @override
   void play(SoundEffect effect) {
-    if (!enabled) return;
+    if (!_enabled) return;
+    if (!_initialized) unlock();
+    unawaited(_playSeAsset(effect));
+  }
+
+  Future<void> _playSeAsset(SoundEffect effect) async {
+    try {
+      final pool = await _getOrCreatePool(effect);
+      await pool.start(volume: _seVolume);
+    } catch (_) {
+      _playWebAudioFallback(effect);
+    }
+  }
+
+  void _playWebAudioFallback(SoundEffect effect) {
     final ctx = _ensureContext();
     if (ctx == null) return;
 
@@ -88,5 +203,13 @@ class _WebAudioSoundEngine extends SoundEngine {
       _ctx?.close();
     } catch (_) {}
     _ctx = null;
+    for (final future in _poolFutures.values) {
+      unawaited(future.then((AudioPool pool) => pool.dispose()).catchError((_) {}));
+    }
+    _poolFutures.clear();
+    try {
+      unawaited(_bgmPlayer?.dispose());
+    } catch (_) {}
+    _bgmPlayer = null;
   }
 }

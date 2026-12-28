@@ -16,6 +16,15 @@ class _SilentSoundEngine extends SoundEngine {
   void unlock() {}
 
   @override
+  void startBgm() {}
+
+  @override
+  void stopBgm() {}
+
+  @override
+  void setBgmPaused(bool paused) {}
+
+  @override
   void play(SoundEffect effect) {}
 
   @override
@@ -29,11 +38,18 @@ void main() {
 
     expect(find.textContaining('いちごの王さまカフェ'), findsOneWidget);
     expect(find.textContaining('TAP TO START'), findsOneWidget);
+    expect(find.textContaining('あそびかた'), findsNothing);
 
     await tester.tap(find.textContaining('TAP TO START'));
-    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 650));
 
     expect(find.textContaining('TAP TO START'), findsNothing);
+    expect(find.textContaining('あそびかた'), findsOneWidget);
+
+    await tester.tap(find.textContaining('ゲームスタート'));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.textContaining('あそびかた'), findsNothing);
   });
 
   test('注文をレシピ順に完成させるとスコア・注文数・FEVERゲージが増加する', () {
@@ -390,5 +406,30 @@ void main() {
       SettingsScreen.resolveDeveloperStoreUrl(isIOS: true),
       'https://apps.apple.com/jp/developer/kouji-kawai/id170448691',
     );
+  });
+
+  testWidgets('ゲーム開始状態でバックキーを押すとタイトルに戻る', (WidgetTester tester) async {
+    final controller = CafeGameController(sound: _SilentSoundEngine());
+    await tester.pumpWidget(StrawberryKingCafeApp(controller: controller));
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(controller.phase, GamePhase.title);
+
+    // プレイ開始（TAP TO START → 遊び方モーダル → ゲームスタート）
+    await tester.tap(find.text('🍓 TAP TO START 🍓'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 650));
+    expect(controller.phase, GamePhase.howToPlay);
+
+    await tester.tap(find.text('🍓 ゲームスタート！ 🍓'));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(controller.phase, GamePhase.playing);
+
+    // システムバックキー押下をシミュレート → タイトルに戻る
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(controller.phase, GamePhase.title);
+
+    controller.dispose();
   });
 }

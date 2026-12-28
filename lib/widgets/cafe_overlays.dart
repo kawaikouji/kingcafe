@@ -32,6 +32,8 @@ class CafeOverlayLayer extends StatelessWidget {
         return const SizedBox.shrink();
       case GamePhase.title:
         return CafeTitleOverlay(controller: controller);
+      case GamePhase.howToPlay:
+        return CafeHowToPlayOverlay(controller: controller);
       case GamePhase.paused:
         return CafePauseOverlay(controller: controller);
       case GamePhase.shop:
@@ -75,21 +77,11 @@ class CafeTitleOverlay extends StatelessWidget {
             const SizedBox(height: 18),
             // タイトルエンブレム
             const _TitleLogoBanner(),
-            const SizedBox(height: 12),
-            // ハイスコア・コイン・最高ステージバッジ
-            _StatChipsRow(
-              highScore: controller.storage.highScore,
-              coins: controller.coins,
-              bestStage: controller.storage.bestStage,
-            ),
             const Spacer(),
-            // 遊び方ミニカード
-            const _HowToPlayCard(),
-            const SizedBox(height: 14),
             // メイン TAP TO START ボタン
             _CafePrimaryButton(
               label: '🍓 TAP TO START 🍓',
-              onPressed: controller.startNewGame,
+              onPressed: controller.openHowToPlay,
               gradientColors: const <Color>[
                 CafePalette.hudPinkLight,
                 CafePalette.hudPink,
@@ -371,55 +363,118 @@ class CafeGameOverOverlay extends StatelessWidget {
 class _TitleLogoBanner extends StatelessWidget {
   const _TitleLogoBanner();
 
+  static const String _mainTitle = 'とれたて！\nいちごの王さまカフェ';
+  static const TextStyle _mainTitleStyle = TextStyle(
+    fontSize: 27,
+    fontWeight: FontWeight.w900,
+    color: Colors.white,
+    height: 1.2,
+    letterSpacing: 0.6,
+  );
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: <Color>[CafePalette.hudPinkLight, CafePalette.hudPink],
-        ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: CafePalette.hudGold, width: 3.5),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: CafePalette.darkNavyDeep.withValues(alpha: 0.45),
-            blurRadius: 12,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: const Column(
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+      child: Column(
         children: <Widget>[
-          Text(
-            '👑 9:16 スピードスイーツカフェ 🍓',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFFFEF08A),
-              letterSpacing: 0.5,
-            ),
-          ),
-          SizedBox(height: 4),
-          Text(
-            'とれたて！\nいちごの王さまカフェ',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 23,
-              fontWeight: FontWeight.w900,
-              color: Colors.white,
-              height: 1.18,
-              shadows: <Shadow>[
-                Shadow(
-                  color: CafePalette.outlineBrown,
-                  offset: Offset(0, 2.5),
-                  blurRadius: 3,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const Icon(
+                Icons.auto_awesome,
+                size: 14,
+                color: CafePalette.hudGoldLight,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                '👑 9:16 スピードスイーツカフェ 🍓',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w900,
+                  color: CafePalette.hudGoldLight,
+                  letterSpacing: 0.6,
+                  shadows: <Shadow>[
+                    const Shadow(
+                      color: CafePalette.outlineBrown,
+                      offset: Offset(1, 1),
+                      blurRadius: 1,
+                    ),
+                    const Shadow(
+                      color: CafePalette.outlineBrown,
+                      offset: Offset(-1, -1),
+                      blurRadius: 1,
+                    ),
+                    Shadow(
+                      color: CafePalette.darkNavyDeep.withValues(alpha: 0.9),
+                      offset: const Offset(0, 2),
+                      blurRadius: 5,
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 5),
+              const Icon(
+                Icons.auto_awesome,
+                size: 14,
+                color: CafePalette.hudGoldLight,
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Stack(
+            alignment: Alignment.center,
+            children: <Widget>[
+              const Positioned(
+                left: 2,
+                top: 2,
+                child: Icon(
+                  Icons.auto_awesome,
+                  size: 18,
+                  color: CafePalette.hudGoldLight,
+                ),
+              ),
+              const Positioned(
+                right: 2,
+                bottom: 4,
+                child: Icon(
+                  Icons.auto_awesome,
+                  size: 16,
+                  color: CafePalette.hudPinkLight,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                child: CustomPaint(
+                  painter: const _TitleStrokePainter(
+                    text: _mainTitle,
+                    style: _mainTitleStyle,
+                  ),
+                  child: ShaderMask(
+                    blendMode: BlendMode.srcIn,
+                    shaderCallback: (Rect bounds) {
+                      return const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: <Color>[
+                          Colors.white,
+                          Color(0xFFFFF1F2),
+                          Color(0xFFFDA4AF),
+                        ],
+                        stops: <double>[0.0, 0.55, 1.0],
+                      ).createShader(bounds);
+                    },
+                    child: const Text(
+                      _mainTitle,
+                      textAlign: TextAlign.center,
+                      textScaler: TextScaler.noScaling,
+                      style: _mainTitleStyle,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -427,106 +482,161 @@ class _TitleLogoBanner extends StatelessWidget {
   }
 }
 
-class _StatChipsRow extends StatelessWidget {
-  const _StatChipsRow({
-    required this.highScore,
-    required this.coins,
-    required this.bestStage,
+class _TitleStrokePainter extends CustomPainter {
+  const _TitleStrokePainter({
+    required this.text,
+    required this.style,
   });
 
-  final int highScore;
-  final int coins;
-  final int bestStage;
+  final String text;
+  final TextStyle style;
 
   @override
-  Widget build(BuildContext context) {
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          _MiniBadge(label: 'BEST ${_fmtNum(highScore)}'),
-          const SizedBox(width: 6),
-          _MiniBadge(label: '🪙 ${_fmtNum(coins)}'),
-          const SizedBox(width: 6),
-          _MiniBadge(label: 'STAGE $bestStage'),
-        ],
-      ),
-    );
-  }
-}
-
-class _MiniBadge extends StatelessWidget {
-  const _MiniBadge({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: CafePalette.darkNavy.withValues(alpha: 0.90),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: CafePalette.hudGold, width: 1.5),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w900,
-          color: Color(0xFFFEF08A),
+  void paint(Canvas canvas, Size size) {
+    void paintLayer(Paint foreground, {Offset offset = Offset.zero}) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: style.copyWith(color: null, foreground: foreground),
         ),
-      ),
+        textAlign: TextAlign.center,
+        textDirection: TextDirection.ltr,
+        textScaler: TextScaler.noScaling,
+      )..layout(minWidth: size.width, maxWidth: size.width);
+      painter.paint(canvas, offset);
+    }
+
+    // 1. ふんわりピンクの光彩
+    paintLayer(
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 13.0
+        ..strokeJoin = StrokeJoin.round
+        ..color = CafePalette.hudPink.withValues(alpha: 0.55)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6.0),
     );
+
+    // 2. 立体ドロップシャドウ
+    paintLayer(
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 9.0
+        ..strokeJoin = StrokeJoin.round
+        ..color = CafePalette.darkNavyDeep.withValues(alpha: 0.75)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+      offset: const Offset(0, 3.5),
+    );
+
+    // 3. 外側のゴールド縁取り
+    paintLayer(
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 9.0
+        ..strokeJoin = StrokeJoin.round
+        ..color = CafePalette.hudGold,
+    );
+
+    // 4. 内側のココアブラウン縁取り
+    paintLayer(
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5.2
+        ..strokeJoin = StrokeJoin.round
+        ..color = CafePalette.outlineBrown,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _TitleStrokePainter oldDelegate) {
+    return oldDelegate.text != text || oldDelegate.style != style;
   }
 }
 
-class _HowToPlayCard extends StatelessWidget {
-  const _HowToPlayCard();
+/// TAP TO START 後に表示する遊び方モーダル
+class CafeHowToPlayOverlay extends StatelessWidget {
+  const CafeHowToPlayOverlay({
+    super.key,
+    required this.controller,
+  });
+
+  final CafeGameController controller;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: CafePalette.pastelCream,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: CafePalette.hudGold, width: 2.2),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: CafePalette.darkNavyDeep.withValues(alpha: 0.35),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            '🍰 あそびかた',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w900,
-              color: CafePalette.hudPink,
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 580),
+      curve: Curves.bounceOut,
+      builder: (BuildContext context, double t, Widget? child) {
+        final fade = (t * 2.5).clamp(0.0, 1.0);
+        return ColoredBox(
+          color: CafePalette.darkNavyDeep.withValues(alpha: 0.65 * fade),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Transform.translate(
+                offset: Offset(0, (1.0 - t) * -380),
+                child: Opacity(
+                  opacity: fade,
+                  child: child,
+                ),
+              ),
             ),
           ),
-          SizedBox(height: 4),
-          Text(
-            '1. お客さんの吹き出しレシピ順に下の4食材をタップ！\n'
-            '2. ノーミス＆素早い提供で PERFECT コンボ倍率UP！\n'
-            '3. 虹色FEVER満タンで10秒間 1タップ爆速パフェ＆3倍！\n'
-            '4. コインで下部の3色ブースターを発動しよう！',
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              color: CafePalette.textBrown,
-              height: 1.4,
+        );
+      },
+      child: _CafeModalCard(
+        title: '🍰 あそびかた',
+        subtitle: 'レシピどおりにスイーツをつくろう！',
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: CafePalette.hudGold.withValues(alpha: 0.7),
+                  width: 1.5,
+                ),
+              ),
+              child: const Text(
+                '1. お客さんの吹き出しレシピ順に下の4食材をタップ！\n'
+                '2. ノーミス＆素早い提供で PERFECT コンボ倍率UP！\n'
+                '3. 虹色FEVER満タンで10秒間 1タップ爆速パフェ＆3倍！\n'
+                '4. コインで下部の3色ブースターを発動しよう！',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: CafePalette.textBrown,
+                  height: 1.5,
+                ),
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 14),
+            _CafePrimaryButton(
+              label: '🍓 ゲームスタート！ 🍓',
+              onPressed: controller.startNewGame,
+              gradientColors: const <Color>[
+                CafePalette.hudPinkLight,
+                CafePalette.hudPink,
+                Color(0xFFE11D48),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: _CafeSecondaryButton(
+                icon: Icons.home_rounded,
+                label: 'タイトルへもどる',
+                onPressed: controller.returnToTitle,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

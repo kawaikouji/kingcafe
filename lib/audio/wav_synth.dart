@@ -18,6 +18,7 @@ enum SoundEffect {
   angryLeave,
   uiTap,
   coinPurchase,
+  serveSwoosh,
 }
 
 enum SynthWave { sine, triangle, square, saw }
@@ -42,6 +43,45 @@ class SynthTone {
 
 /// 全効果音の楽譜・波形定義（Web Audio API / モバイルWAV合成の両方で共通利用）
 abstract final class SoundRecipes {
+  static String assetPathFor(SoundEffect effect) {
+    switch (effect) {
+      case SoundEffect.popStep0:
+        return 'audio/se_pop_step_0.wav';
+      case SoundEffect.popStep1:
+        return 'audio/se_pop_step_1.wav';
+      case SoundEffect.popStep2:
+        return 'audio/se_pop_step_2.wav';
+      case SoundEffect.popStep3:
+        return 'audio/se_pop_step_3.wav';
+      case SoundEffect.completeBell:
+        return 'audio/se_complete_bell.wav';
+      case SoundEffect.perfectFanfare:
+        return 'audio/se_perfect_fanfare.wav';
+      case SoundEffect.mistakeBuzzer:
+        return 'audio/se_mistake_buzzer.wav';
+      case SoundEffect.feverFanfare:
+        return 'audio/se_fever_fanfare.wav';
+      case SoundEffect.stageClear:
+        return 'audio/se_stage_clear.wav';
+      case SoundEffect.gameOver:
+        return 'audio/se_game_over.wav';
+      case SoundEffect.boosterSmile:
+        return 'audio/se_booster_smile.wav';
+      case SoundEffect.boosterAutoChef:
+        return 'audio/se_booster_auto_chef.wav';
+      case SoundEffect.boosterBerryRush:
+        return 'audio/se_booster_berry_rush.wav';
+      case SoundEffect.angryLeave:
+        return 'audio/se_angry_leave.wav';
+      case SoundEffect.uiTap:
+        return 'audio/se_ui_tap.wav';
+      case SoundEffect.coinPurchase:
+        return 'audio/se_coin_purchase.wav';
+      case SoundEffect.serveSwoosh:
+        return 'audio/se_serve_swoosh.wav';
+    }
+  }
+
   static List<SynthTone> tonesFor(SoundEffect effect) {
     switch (effect) {
       case SoundEffect.popStep0:
@@ -147,6 +187,10 @@ abstract final class SoundRecipes {
         return const <SynthTone>[
           SynthTone(startSec: 0.00, durationSec: 0.12, freqStart: 987.77, volume: 0.24, wave: SynthWave.sine),
           SynthTone(startSec: 0.08, durationSec: 0.26, freqStart: 1318.51, volume: 0.28, wave: SynthWave.sine),
+        ];
+      case SoundEffect.serveSwoosh:
+        return const <SynthTone>[
+          SynthTone(startSec: 0.00, durationSec: 0.14, freqStart: 520, freqEnd: 980, volume: 0.24, wave: SynthWave.sine),
         ];
     }
   }

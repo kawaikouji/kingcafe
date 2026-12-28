@@ -10,6 +10,15 @@ class _NoopSoundEngine extends SoundEngine {
   void unlock() {}
 
   @override
+  void startBgm() {}
+
+  @override
+  void stopBgm() {}
+
+  @override
+  void setBgmPaused(bool paused) {}
+
+  @override
   void play(SoundEffect effect) {}
 
   @override

@@ -17,6 +17,12 @@ abstract class SoundEngine {
   /// 初回ユーザー操作時に AudioContext やネイティブプレイヤーを初期化
   void unlock();
 
+  void startBgm();
+
+  void stopBgm();
+
+  void setBgmPaused(bool paused);
+
   void play(SoundEffect effect);
 
   void playStepPop(int stepIndex) {

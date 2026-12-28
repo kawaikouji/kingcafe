@@ -178,38 +178,54 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final scaffoldBg =
-        isDark ? const Color(0xFF000000) : const Color(0xFFF2F2F7);
-    final cardBg = isDark ? const Color(0xFF1C1C1E) : Colors.white;
-    final dividerColor = theme.colorScheme.outlineVariant.withValues(
-      alpha: isDark ? 0.35 : 0.5,
+    final cardBg = isDark
+        ? CafePalette.darkNavy.withValues(alpha: 0.88)
+        : Colors.white.withValues(alpha: 0.92);
+    final borderColor = CafePalette.hudGold.withValues(
+      alpha: isDark ? 0.65 : 0.85,
     );
-    final trailingColor = theme.colorScheme.onSurfaceVariant;
+    final dividerColor = isDark
+        ? Colors.white.withValues(alpha: 0.14)
+        : CafePalette.outlineBrown.withValues(alpha: 0.14);
+    final trailingColor = isDark
+        ? CafePalette.hudGoldLight.withValues(alpha: 0.85)
+        : CafePalette.textBrown.withValues(alpha: 0.72);
+    final appBarForeground = isDark ? Colors.white : CafePalette.textBrown;
 
-    return Scaffold(
-      backgroundColor: scaffoldBg,
-      appBar: AppBar(
-        title: const Text(
-          '設定',
-          style: TextStyle(fontWeight: FontWeight.w700),
+    return Stack(
+      children: <Widget>[
+        Positioned.fill(
+          child: _CafeSettingsBackground(isDark: isDark),
         ),
-        backgroundColor: scaffoldBg,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-      ),
-      body: ValueListenableBuilder<int>(
-        valueListenable: _controller.settingsRevision,
-        builder: (BuildContext context, int _, _) {
-          final storage = _controller.storage;
-          return SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-              children: <Widget>[
-                const _SectionHeader(title: 'プレイ記録'),
-                _SettingsPane(
-                  backgroundColor: cardBg,
-                  dividerColor: dividerColor,
+        Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+            title: Text(
+              '設定',
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                color: appBarForeground,
+              ),
+            ),
+            foregroundColor: appBarForeground,
+            backgroundColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+          ),
+          body: ValueListenableBuilder<int>(
+            valueListenable: _controller.settingsRevision,
+            builder: (BuildContext context, int _, _) {
+              final storage = _controller.storage;
+              return SafeArea(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                   children: <Widget>[
+                    const _SectionHeader(title: 'プレイ記録'),
+                    _SettingsPane(
+                      backgroundColor: cardBg,
+                      borderColor: borderColor,
+                      dividerColor: dividerColor,
+                      children: <Widget>[
                     Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
@@ -243,6 +259,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const _SectionHeader(title: 'ゲーム設定'),
                 _SettingsPane(
                   backgroundColor: cardBg,
+                  borderColor: borderColor,
                   dividerColor: dividerColor,
                   children: <Widget>[
                     ListTile(
@@ -306,6 +323,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const _SectionHeader(title: 'データ管理'),
                 _SettingsPane(
                   backgroundColor: cardBg,
+                  borderColor: borderColor,
                   dividerColor: dividerColor,
                   children: <Widget>[
                     ListTile(
@@ -327,6 +345,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const _SectionHeader(title: 'アプリ情報'),
                 _SettingsPane(
                   backgroundColor: cardBg,
+                  borderColor: borderColor,
                   dividerColor: dividerColor,
                   children: <Widget>[
                     ListTile(
@@ -375,7 +394,101 @@ class _SettingsScreenState extends State<SettingsScreen> {
           );
         },
       ),
+    ),
+      ],
     );
+  }
+}
+
+class _CafeSettingsBackground extends StatelessWidget {
+  const _CafeSettingsBackground({required this.isDark});
+
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: isDark
+              ? const <Color>[
+                  Color(0xFF312E4F),
+                  CafePalette.darkNavy,
+                  CafePalette.darkNavyDeep,
+                ]
+              : const <Color>[
+                  CafePalette.softPinkWall,
+                  CafePalette.pastelCream,
+                  CafePalette.warmCream,
+                ],
+        ),
+      ),
+      child: CustomPaint(
+        painter: _CafeSettingsBackdropPainter(isDark: isDark),
+      ),
+    );
+  }
+}
+
+class _CafeSettingsBackdropPainter extends CustomPainter {
+  const _CafeSettingsBackdropPainter({required this.isDark});
+
+  final bool isDark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // カフェ壁紙風の縦ストライプ
+    final stripePaint = Paint()
+      ..color = isDark
+          ? Colors.white.withValues(alpha: 0.03)
+          : CafePalette.pinkShelf.withValues(alpha: 0.42);
+    const stripeWidth = 26.0;
+    for (double x = 0; x < size.width; x += stripeWidth * 2) {
+      canvas.drawRect(Rect.fromLTWH(x, 0, stripeWidth, size.height), stripePaint);
+    }
+
+    // 淡いいちごドット＆キラキラ星アクセント
+    final dotPaint = Paint()
+      ..color = isDark
+          ? CafePalette.hudPinkLight.withValues(alpha: 0.10)
+          : CafePalette.strawberryRibbon.withValues(alpha: 0.14);
+    final starPaint = Paint()
+      ..color = isDark
+          ? CafePalette.hudGoldLight.withValues(alpha: 0.18)
+          : CafePalette.hudGold.withValues(alpha: 0.25);
+
+    const stepX = 76.0;
+    const stepY = 84.0;
+    int row = 0;
+    for (double y = 36; y < size.height; y += stepY) {
+      final offsetX = (row % 2 == 0) ? 24.0 : 58.0;
+      for (double x = offsetX; x < size.width; x += stepX) {
+        if ((row + (x ~/ stepX)) % 2 == 0) {
+          canvas.drawCircle(Offset(x, y), 3.2, dotPaint);
+        } else {
+          _drawFourPointStar(canvas, Offset(x, y), 6.0, starPaint);
+        }
+      }
+      row++;
+    }
+  }
+
+  void _drawFourPointStar(Canvas canvas, Offset center, double r, Paint paint) {
+    final path = Path()
+      ..moveTo(center.dx, center.dy - r)
+      ..quadraticBezierTo(center.dx, center.dy, center.dx + r, center.dy)
+      ..quadraticBezierTo(center.dx, center.dy, center.dx, center.dy + r)
+      ..quadraticBezierTo(center.dx, center.dy, center.dx - r, center.dy)
+      ..quadraticBezierTo(center.dx, center.dy, center.dx, center.dy - r)
+      ..close();
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _CafeSettingsBackdropPainter oldDelegate) {
+    return oldDelegate.isDark != isDark;
   }
 }
 
@@ -386,14 +499,15 @@ class _SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
       child: Text(
         title,
         style: TextStyle(
           fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w800,
+          color: isDark ? CafePalette.hudGoldLight : CafePalette.textBrown,
         ),
       ),
     );
@@ -403,11 +517,13 @@ class _SectionHeader extends StatelessWidget {
 class _SettingsPane extends StatelessWidget {
   const _SettingsPane({
     required this.backgroundColor,
+    required this.borderColor,
     required this.dividerColor,
     required this.children,
   });
 
   final Color backgroundColor;
+  final Color borderColor;
   final Color dividerColor;
   final List<Widget> children;
 
@@ -428,13 +544,26 @@ class _SettingsPane extends StatelessWidget {
       }
     }
 
-    return Material(
-      color: backgroundColor,
-      borderRadius: BorderRadius.circular(14),
+    return Container(
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor, width: 1.8),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: CafePalette.outlineBrown.withValues(alpha: 0.14),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: items,
+      child: Material(
+        color: Colors.transparent,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: items,
+        ),
       ),
     );
   }

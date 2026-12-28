@@ -7,7 +7,9 @@ import 'draw_helpers.dart';
 /// 画面イメージ準拠の豪華HUDリボン・ツートン立体食材カード・濃紺ゴールド唐草パネル＆演出ペインター
 abstract final class CafeHudAndControlsPainter {
   static void paintAll(Canvas canvas, CafeGameController game) {
-    _drawTopHud(canvas, game);
+    if (game.phase != GamePhase.title && game.phase != GamePhase.howToPlay) {
+      _drawTopHud(canvas, game);
+    }
     _drawIngredientButtons(canvas, game);
     _drawBottomControlPanel(canvas, game);
     _drawFlyingSweets(canvas, game);

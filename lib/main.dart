@@ -129,8 +129,13 @@ class _CafeGameScreenState extends State<CafeGameScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+      _controller.sound.setBgmPaused(true);
       if (_controller.phase == GamePhase.playing) {
         _controller.pauseGame();
+      }
+    } else if (state == AppLifecycleState.resumed) {
+      if (_controller.phase != GamePhase.paused) {
+        _controller.sound.setBgmPaused(false);
       }
     }
   }
@@ -144,25 +149,42 @@ class _CafeGameScreenState extends State<CafeGameScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: CafePalette.darkNavyDeep,
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment.center,
-            radius: 1.2,
-            colors: <Color>[
-              Color(0xFF312E4F),
-              CafePalette.darkNavy,
-              CafePalette.darkNavyDeep,
-            ],
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (BuildContext context, Widget? child) {
+        return PopScope(
+          canPop: _controller.phase == GamePhase.title,
+          onPopInvokedWithResult: (bool didPop, Object? result) {
+            if (didPop) return;
+            if (_controller.phase == GamePhase.shop) {
+              _controller.closeShop();
+            } else if (_controller.phase != GamePhase.title) {
+              _controller.returnToTitle();
+            }
+          },
+          child: child!,
+        );
+      },
+      child: Scaffold(
+        backgroundColor: CafePalette.darkNavyDeep,
+        body: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: RadialGradient(
+              center: Alignment.center,
+              radius: 1.2,
+              colors: <Color>[
+                Color(0xFF312E4F),
+                CafePalette.darkNavy,
+                CafePalette.darkNavyDeep,
+              ],
+            ),
           ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: AspectRatio(
-              aspectRatio: CafeLayout.width / CafeLayout.height,
-              child: _CafeViewport(controller: _controller),
+          child: SafeArea(
+            child: Center(
+              child: AspectRatio(
+                aspectRatio: CafeLayout.width / CafeLayout.height,
+                child: _CafeViewport(controller: _controller),
+              ),
             ),
           ),
         ),
