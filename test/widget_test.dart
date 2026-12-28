@@ -253,4 +253,60 @@ void main() {
     expect(controller.storage.equippedItem(firstItem.category), isNull);
     controller.dispose();
   });
+
+  test('3人目の怒り退店時は表示と画面揺れが完全に終わってからGAME OVER画面へ遷移する', () {
+    final controller = CafeGameController(sound: _SilentSoundEngine());
+    controller.startNewGame();
+
+    // すでに2人怒り退店済み・残り1人目の待ち時間が切れる直前を作る
+    controller.angryCount = 2;
+    controller.customers[0].patience = 0.001;
+    controller.customers[1].patience = 0.8;
+    controller.customers[2].patience = 0.8;
+
+    // 1フレーム進めて3人目を怒り退店させる
+    controller.update(0.05);
+
+    // 直後はまだ GAME OVER にならず、表示と画面揺れを再生中
+    expect(controller.phase, GamePhase.playing);
+    expect(controller.isPendingGameOver, isTrue);
+    expect(controller.screenShake, greaterThan(0.0));
+    expect(
+      controller.floatingEffects.any((fx) => fx.text == 'おこって帰っちゃった…'),
+      isTrue,
+    );
+
+    // 演出待機中はポーズや食材タップが無効化されている
+    controller.pauseGame();
+    expect(controller.phase, GamePhase.playing);
+    controller.handleTapDown(CafeLayout.ingredientButtonRect(0).center);
+    expect(controller.traySteps, isEmpty);
+
+    // 0.5秒経過: 揺れは収束済みだがテキスト表示（1.1秒）がまだ終わっていないため playing のまま
+    for (int i = 0; i < 10; i++) {
+      controller.update(0.05);
+    }
+    expect(controller.screenShake, 0.0);
+    expect(controller.phase, GamePhase.playing);
+    expect(controller.isPendingGameOver, isTrue);
+
+    // さらに 1.0秒（計 1.5秒）経過: 表示と余韻が終わって GAME OVER へ遷移し、揺れは0のまま
+    for (int i = 0; i < 20; i++) {
+      controller.update(0.05);
+    }
+    expect(controller.phase, GamePhase.gameOver);
+    expect(controller.gameOverReason, GameOverReason.tooManyAngry);
+    expect(controller.isPendingGameOver, isFalse);
+    expect(controller.screenShake, 0.0);
+    expect(
+      controller.floatingEffects.any((fx) => fx.style == FloatingStyle.angryPop),
+      isFalse,
+    );
+    expect(controller.customers.every((c) => c.angryTimer == 0.0), isTrue);
+
+    // GAME OVER 画面でフレームを進めても画面揺れはゼロを維持
+    controller.update(0.05);
+    expect(controller.screenShake, 0.0);
+    controller.dispose();
+  });
 }

@@ -85,7 +85,10 @@ abstract final class CafeCharactersPainter {
     final bounce = slot.bounceTimer > 0
         ? math.sin(slot.bounceTimer * math.pi * 4) * 5.0
         : 0.0;
-    final urgentShake = (!game.isFever && slot.patience < 0.25)
+    final urgentShake = (game.phase == GamePhase.playing &&
+            !game.isPendingGameOver &&
+            !game.isFever &&
+            slot.patience < 0.25)
         ? math.sin(game.elapsedTotal * 30.0) * 1.9
         : 0.0;
 

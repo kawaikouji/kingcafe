@@ -32,6 +32,11 @@ class CafeGameController extends ChangeNotifier {
   GamePhase _phaseBeforeShop = GamePhase.title;
   GameOverReason gameOverReason = GameOverReason.none;
 
+  // GAME OVER 遷移前の演出待機（怒り退店表示・揺れ収束を待つ）
+  GameOverReason? _pendingGameOverReason;
+  double _pendingGameOverPostDelay = 0.0;
+  double _pendingGameOverMaxWait = 0.0;
+
   // ステージ＆進行状態
   int stage = 1;
   StageConfig stageConfig = StageConfig.forStage(1);
@@ -98,6 +103,8 @@ class CafeGameController extends ChangeNotifier {
   }
 
   bool get isAutoChefActive => autoChefTimeLeft > 0.0;
+
+  bool get isPendingGameOver => _pendingGameOverReason != null;
 
   int get remainingLives => (maxAngryAllowed - angryCount).clamp(0, maxAngryAllowed);
 
@@ -195,6 +202,9 @@ class CafeGameController extends ChangeNotifier {
     stagePerfects = 0;
     stageEarnedCoins = 0;
     gameOverReason = GameOverReason.none;
+    _pendingGameOverReason = null;
+    _pendingGameOverPostDelay = 0.0;
+    _pendingGameOverMaxWait = 0.0;
 
     isFever = false;
     feverTimeLeft = 0.0;
@@ -243,6 +253,13 @@ class CafeGameController extends ChangeNotifier {
     sound.unlock();
     sound.play(SoundEffect.uiTap);
     phase = GamePhase.title;
+    _pendingGameOverReason = null;
+    _pendingGameOverPostDelay = 0.0;
+    _pendingGameOverMaxWait = 0.0;
+    screenShake = 0.0;
+    kingMood = KingMood.idle;
+    kingMoodTimer = 0.0;
+    kingBounce = 0.0;
     _initCustomersForPreview();
     traySteps.clear();
     trayReadyToServe = false;
@@ -253,7 +270,7 @@ class CafeGameController extends ChangeNotifier {
   }
 
   void pauseGame() {
-    if (phase != GamePhase.playing) return;
+    if (phase != GamePhase.playing || isPendingGameOver) return;
     sound.play(SoundEffect.uiTap);
     phase = GamePhase.paused;
     notifyListeners();
@@ -269,7 +286,7 @@ class CafeGameController extends ChangeNotifier {
   void openShop() {
     sound.unlock();
     sound.play(SoundEffect.uiTap);
-    if (phase == GamePhase.shop) return;
+    if (phase == GamePhase.shop || isPendingGameOver) return;
     _phaseBeforeShop = phase;
     phase = GamePhase.shop;
     notifyListeners();
@@ -351,6 +368,9 @@ class CafeGameController extends ChangeNotifier {
     _updateParticles(dt);
 
     if (phase != GamePhase.playing) {
+      if (screenShake > 0) {
+        screenShake = math.max(0.0, screenShake - dt * 28.0);
+      }
       notifyListeners();
       return;
     }
@@ -373,6 +393,49 @@ class CafeGameController extends ChangeNotifier {
     }
     if (berryRushFlash > 0) {
       berryRushFlash = math.max(0.0, berryRushFlash - dt * 1.5);
+    }
+
+    // 3人目の怒り退店演出中: 怒って帰っちゃった表示＆画面揺れが完全に終わってから GAME OVER へ遷移
+    if (isPendingGameOver) {
+      for (final slot in customers) {
+        if (slot.happyTimer > 0) {
+          slot.happyTimer = math.max(0.0, slot.happyTimer - dt);
+        }
+        if (slot.angryTimer > 0) {
+          slot.angryTimer = math.max(0.0, slot.angryTimer - dt);
+        }
+        if (slot.bounceTimer > 0) {
+          slot.bounceTimer = math.max(0.0, slot.bounceTimer - dt);
+        }
+      }
+      _updateFlyingSweets(dt);
+      _updateFloatingEffects(dt);
+
+      final hasAngryEffect = floatingEffects.any(
+        (fx) => fx.style == FloatingStyle.angryPop,
+      );
+      final hasAngryAnim = customers.any((c) => c.angryTimer > 0.0);
+      final effectsDone =
+          screenShake <= 0.0 && !hasAngryEffect && !hasAngryAnim;
+      if (effectsDone) {
+        _pendingGameOverPostDelay -= dt;
+      }
+      _pendingGameOverMaxWait -= dt;
+
+      if ((effectsDone && _pendingGameOverPostDelay <= 0.0) ||
+          _pendingGameOverMaxWait <= 0.0) {
+        final reason = _pendingGameOverReason;
+        _pendingGameOverReason = null;
+        _pendingGameOverPostDelay = 0.0;
+        _pendingGameOverMaxWait = 0.0;
+        if (reason != null) {
+          _triggerGameOver(reason);
+        }
+        return;
+      }
+
+      notifyListeners();
+      return;
     }
 
     // Auto Chef タイマー
@@ -445,7 +508,10 @@ class CafeGameController extends ChangeNotifier {
         slot.patience = math.max(0.0, slot.patience - drainRate * dt);
         if (slot.patience <= 0.0) {
           _handleCustomerAngryLeave(slot);
-          if (phase != GamePhase.playing) return;
+          if (phase != GamePhase.playing || isPendingGameOver) {
+            notifyListeners();
+            return;
+          }
         }
       }
     }
@@ -460,6 +526,7 @@ class CafeGameController extends ChangeNotifier {
 
   /// Listener からの即時ポインタ押下（GestureArena 競合なし・0ms遅延）
   void handlePointerDown(int pointerId, Offset logicalPos) {
+    if (isPendingGameOver) return;
     if (phase == GamePhase.playing &&
         CafeLayout.trayRect.inflate(30).contains(logicalPos)) {
       _activeSwipePointer = pointerId;
@@ -471,7 +538,7 @@ class CafeGameController extends ChangeNotifier {
 
   /// Listener からのドラッグ移動（銀トレイ上スワイプ提供）
   void handlePointerMove(int pointerId, Offset logicalPos) {
-    if (phase != GamePhase.playing) return;
+    if (phase != GamePhase.playing || isPendingGameOver) return;
     if (_activeSwipePointer != pointerId) return;
     final start = _dragStartLogical;
     if (!_dragStartedOnTray || start == null) return;
@@ -494,7 +561,7 @@ class CafeGameController extends ChangeNotifier {
   /// 論理座標 (0..360, 0..640) でのタップ処理
   void handleTapDown(Offset logicalPos) {
     sound.unlock();
-    if (phase != GamePhase.playing) return;
+    if (phase != GamePhase.playing || isPendingGameOver) return;
 
     // 1. 左下 PAUSE
     if (CafeLayout.pauseButtonRect.inflate(6).contains(logicalPos)) {
@@ -1040,7 +1107,17 @@ class CafeGameController extends ChangeNotifier {
     );
 
     if (angryCount >= maxAngryAllowed) {
-      _triggerGameOver(GameOverReason.tooManyAngry);
+      // 表示と画面揺れが終わってから GAME OVER を出すため待機モードへ
+      traySteps.clear();
+      trayReadyToServe = false;
+      _autoServeCountdown = 0.0;
+      isFever = false;
+      feverTimeLeft = 0.0;
+      kingMood = KingMood.mistake;
+      kingMoodTimer = 2.0;
+      _pendingGameOverReason = GameOverReason.tooManyAngry;
+      _pendingGameOverPostDelay = 0.15;
+      _pendingGameOverMaxWait = 1.8;
     } else {
       _selectMostUrgentCustomer();
     }
@@ -1048,6 +1125,10 @@ class CafeGameController extends ChangeNotifier {
 
   void _triggerStageClear() {
     phase = GamePhase.stageClear;
+    _pendingGameOverReason = null;
+    _pendingGameOverPostDelay = 0.0;
+    _pendingGameOverMaxWait = 0.0;
+    screenShake = 0.0;
     final timeBonus = (timeLeft * 25).round();
     final clearBonusCoins = math.max(2, ((20 + stage * 5) / 10.0).round());
     score += timeBonus;
@@ -1073,6 +1154,10 @@ class CafeGameController extends ChangeNotifier {
   void _triggerGameOver(GameOverReason reason) {
     phase = GamePhase.gameOver;
     gameOverReason = reason;
+    _pendingGameOverReason = null;
+    _pendingGameOverPostDelay = 0.0;
+    _pendingGameOverMaxWait = 0.0;
+    screenShake = 0.0;
     isFever = false;
     trayReadyToServe = false;
     sound.play(SoundEffect.gameOver);

@@ -1028,7 +1028,8 @@ abstract final class CafeHudAndControlsPainter {
           ? (0.65 + (t / 0.16) * 0.45)
           : (t < 0.28 ? 1.10 - ((t - 0.16) / 0.12) * 0.10 : 1.0);
       final floatY = fx.position.dy - t * 24.0;
-      final cx = fx.position.dx.clamp(78.0, CafeLayout.width - 78.0);
+      final minMarginX = fx.style == FloatingStyle.angryPop ? 102.0 : 78.0;
+      final cx = fx.position.dx.clamp(minMarginX, CafeLayout.width - minMarginX);
 
       canvas.save();
       canvas.translate(cx, floatY);
